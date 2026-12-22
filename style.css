@@ -410,7 +410,7 @@ body #write .big input{font:700 24px/1.4 var(--title)}
 .cms p:has(.del){grid-template-columns:5.2em 1fr auto}.del{min-height:28px;padding:0 4px;font-size:14px;text-decoration:underline;text-underline-offset:4px}
 @media(max-width:600px){.stampd{width:auto;flex:none;padding:0 16px;font-size:16px}.small .scroll{padding:20px 18px}.small .foot{padding:12px 18px}}
 /* 「やった日順」に替わっても並び順の操作が動かないように幅を取る */
-.sort button:first-child{min-width:7em}
+.sort button:first-child{min-width:7em;text-align:right}
 .entry .copy[aria-busy=true]{opacity:.5;cursor:default}
 .empty p{word-break:auto-phrase;text-wrap:balance}
 /* 狭い画面では知らせが 2 行になるので、先に取る */
