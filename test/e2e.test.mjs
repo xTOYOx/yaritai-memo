@@ -722,19 +722,34 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     }), [false, true]);
     await page.mouse.up();
     await whole();
-    // ちぎれた後も、角は指の所。一覧の枠の外へ出ても切れない
+    // 左半分をつかむと、左上の角からめくれる
+    await page.mouse.move(grip.x - 45, grip.y);
+    await page.mouse.down();
+    await page.mouse.move(grip.x - 45, grip.y + 90, { steps: 6 });
+    await tipAt(grip.x - 45, grip.y + 90);
+    assert.deepEqual(await page.$eval(`${card('x')} .tear`, e => {
+      const r = e.getBoundingClientRect(), at = (x, y) => document.elementsFromPoint(x, y).includes(e);
+      return [at(r.left + 8, r.top + 8), at(r.left + 8, r.bottom - 8), at(r.right - 8, r.bottom - 8)];
+    }), [false, true, true]);
+    await page.mouse.up();
+    await whole();
+    // 一覧の枠の外へ出ても切れない
     await page.mouse.move(grip.x, grip.y);
     await page.mouse.down();
     await page.mouse.move(grip.x, grip.y + 30, { steps: 3 });
     await page.mouse.move(grip.x + 160, grip.y + 150, { steps: 6 }); // 横へ大きく引いても、下まで行かなければ付いたまま
     await tipAt(grip.x + 160, grip.y + 150);
     assert.notEqual(await page.$eval(`${card('x')} .tear`, e => e.style.clipPath), 'polygon(0px 0px)');
+    // 端まで引くと、押したままでも手から離れて落ち、窓が出る。落ちる紙でページは伸びない
+    const tall = await page.evaluate(() => document.documentElement.scrollHeight);
     await page.mouse.move(grip.x + 60, grip.y + 350, { steps: 6 });
-    await tipAt(grip.x + 60, grip.y + 350);
-    await until(page, s => document.querySelector(s).style.clipPath === 'polygon(0px 0px)', `${card('x')} .tear`);
-    assert.equal(await page.$eval('.app', e => getComputedStyle(e).overflowX), 'visible');
-    await page.mouse.up();
+    await has(page, 'body > .flap');
+    await sleep(700);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollHeight), tall);
     await has(page, '#done[open]');
+    await page.mouse.up();
+    await sleep(100);
+    assert.deepEqual(await page.$$eval('dialog[open]', a => a.map(e => e.id)), ['done']);
     await page.click('#done [data-close]');
     await whole();
     assert.equal(await page.$('.flap'), null);

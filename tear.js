@@ -7,10 +7,11 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const list = $('#list');
 let g = null; // いまの指
 let blocked = false; // 引いた後の click で、下のボタンを押したことにしない
+let held = false, falling = false; // つまんだ指がまだ付いている、紙が落ちている途中
 
 function begin() {
   clearTimeout(g.timer);
-  g.on = true;
+  g.on = held = true;
   const { card, stub, id } = g;
   const W = stub.offsetWidth, H = stub.offsetHeight, x = stub.offsetLeft, y = stub.offsetTop;
   const side = x > 5; // PC は右、スマホは下に付いている
@@ -24,8 +25,7 @@ function begin() {
   Object.assign(g, { side, lead: 0, x0: x, y0: y, flap: card.lastElementChild, box: [[0, 0], [W, 0], [W, H], [0, H]],
     holes: side ? [[0, 0], [0, H]] : [[0, 0], [W, 0]] }); // 切り取り線の両端
   aim(g);
-  // つまむ角。PC は付いていない右上、スマホは近い方の上の角
-  g.tip = !side && g.q[0] < W / 2 ? [0, 0] : [W, 0];
+  g.tip = g.q[0] < W / 2 ? [0, 0] : [W, 0]; // つまむ角。左半分なら左上、右半分なら右上
   g.end = side ? [0, H] : [W - g.tip[0], 0]; // 切り取り線の、最後にはがれる端
   // 画面の下に余りが少ない時は、短く引いても端まで届くようにする
   const low = bend(g, [g.q[0], g.q[1] + innerHeight - 24 - g.py]);
@@ -47,7 +47,7 @@ const off = (t, p) => (p[0] - t.tip[0]) * t.a[0] + (p[1] - t.tip[1]) * t.a[1] + 
 function bend(t, q) {
   const v = [t.tip[0] - q[0], t.tip[1] - q[1]], dir = t.tip[0] ? 1 : -1;
   // 横に引いても線がまとめて外れないよう、傾きに限りを付ける
-  const x = Math.min(0.8, Math.max(t.side ? 0 : 0.4, v[0] * dir / (Math.hypot(...v) || 1)));
+  const x = Math.min(t.side && dir < 0 ? 0.35 : 0.8, Math.max(t.side ? 0 : 0.4, v[0] * dir / (Math.hypot(...v) || 1)));
   const a = [x * dir, -Math.sqrt(1 - x * x)];
   return { v, a, reach: Math.max(0, v[0] * a[0] + v[1] * a[1]), need: (t.tip[0] - t.end[0]) * a[0] + (t.tip[1] - t.end[1]) * a[1] };
 }
@@ -103,19 +103,43 @@ const slide = (t, to, ms) => { const from = t.s; return tween(t, ms, k => { t.s 
 
 function pull() {
   aim(g);
-  if (g.torn) return peel(g);
   hold(g);
-  if (off(g, g.end) <= 0) return; // 切り取り線が端まではがれたら、ちぎれる
+  if (off(g, g.end) <= 0) return;
+  // 切り取り線が端まではがれたら、押したままでも手から離れて落ちる
   g.torn = true;
   navigator.vibrate?.(25);
-  slide(g, Math.max(...g.box.map(p => g.s - off(g, p))) + 1, 140);
+  finish();
+}
+
+// ひらひらと、画面の下まで落ちる
+async function flutter(t) {
+  const { card, flap, x0, y0, box, tip, v, a } = t, r = card.getBoundingClientRect();
+  const all = Math.max(...box.map(p => t.s - off(t, p))) + 1;
+  const d = off(t, box[2].map(n => n / 2)) - t.s + all, mid = box[2].map((n, i) => n / 2 - d * v[i]); // 裏返った紙の真ん中
+  const y = r.top + y0 + mid[1] + t.q[1] - (tip[1] - all * v[1]);
+  // 落ちる紙でページが伸びないよう、券から外して画面に置く
+  flap.style.cssText += `position:fixed;z-index:9;left:${r.left + x0}px;top:${r.top + y0}px;transform-origin:${mid[0]}px ${mid[1]}px;--p:${getComputedStyle(card).getPropertyValue('--p')}`;
+  document.body.append(flap);
+  slide(t, all, 140);
+  if (calm.matches) return;
+  const far = innerHeight - y + 120, way = tip[0] ? -1 : 1, frames = [];
+  for (let i = 0; i <= 40; i++) {
+    const k = i / 40, w = k * Math.PI * 4, big = Math.min(1, k * 4); // 左右に 2 往復。振れは少しずつ大きく
+    const down = far * (k ** 1.4 - 0.035 * big * Math.sin(w * 2)); // 振れの端では少し止まる
+    frames.push({ opacity: Math.min(1, (1 - k) * 6), transform: `translate(${way * 46 * big * Math.sin(w)}px,${down}px) perspective(700px) rotate(${way * -20 * big * Math.cos(w)}deg) rotateX(${48 * big * Math.sin(w + 0.6)}deg) rotateY(${way * 28 * big * Math.sin(w)}deg)` });
+  }
+  await flap.animate(frames, { duration: 1100 + far, fill: 'forwards' }).finished.catch(() => {});
 }
 
 async function restore(t) {
   const { card, stub, flap } = t;
   if (card.classList.contains('tearing')) {
     for (const a of flap.getAnimations()) a.cancel();
-    t.torn = false;
+    if (t.torn) { // 券に戻す
+      t.torn = false;
+      flap.style.cssText = `left:${t.x0}px;top:${t.y0}px`;
+      card.append(flap);
+    }
     await slide(t, 0, 280);
   }
   flap.remove();
@@ -131,14 +155,15 @@ async function finish(cancelled) {
   g = null;
   if (!t.on) return;
   blocked = true;
-  setTimeout(() => { blocked = false; }, 400);
-  const ticket = state.tickets.get(t.id);
-  if (!t.torn || cancelled || !ticket || ticket.doneOn) {
+  if (!t.torn) {
     if (t.touch && !t.moved && !cancelled) toast('下まで引くと、ちぎれます');
     return restore(t);
   }
-  await t.flap.animate([{}, { transform: 'translateY(240px) rotate(20deg)', opacity: 0 }],
-    { duration: calm.matches ? 0 : 420, easing: 'cubic-bezier(.5,0,.9,.7)', fill: 'forwards' }).finished.catch(() => {});
+  falling = true;
+  await flutter(t);
+  falling = false;
+  const ticket = state.tickets.get(t.id);
+  if (!ticket || ticket.doneOn) return restore(t); // 落ちている間に、ほかの人が消した・移した
   // 決めた時は、「やった！」に移った知らせが届いて描き直されるまで、ちぎれたままにしておく
   openDone(ticket, done => { if (done) t.flap.remove(); else restore(t); });
 }
@@ -146,7 +171,7 @@ async function finish(cancelled) {
 addEventListener('pointerdown', () => { blocked = false; }, true); // 新しく押した分は捨てない
 list.addEventListener('pointerdown', e => {
   const stub = e.target.closest('.tear'), card = stub?.closest('.tk:not(.gone,.tearing)');
-  if (g || !card || !e.isPrimary || e.button) return;
+  if (g || falling || !card || !e.isPrimary || e.button) return;
   const id = card.dataset.id, t = state.tickets.get(id);
   if (!t || t.doneOn) return;
   g = { card, stub, id, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, pointer: e.pointerId, touch: e.pointerType !== 'mouse' };
@@ -165,10 +190,15 @@ addEventListener('pointermove', e => {
   g.moved ||= dy > 8;
   pull();
 });
-addEventListener('pointerup', e => { if (e.pointerId === g?.pointer) finish(); });
-addEventListener('pointercancel', e => { if (e.pointerId === g?.pointer) finish(true); });
+const release = e => {
+  if (e.pointerId === g?.pointer) finish(e.type === 'pointercancel');
+  held = false;
+  if (blocked) setTimeout(() => { blocked = false; }, 400);
+};
+addEventListener('pointerup', release);
+addEventListener('pointercancel', release);
 // 引いている間だけ画面のスクロールを止める
-list.addEventListener('touchmove', e => { if (g?.on && e.cancelable) e.preventDefault(); }, { passive: false });
+list.addEventListener('touchmove', e => { if (held && e.cancelable) e.preventDefault(); }, { passive: false });
 list.addEventListener('contextmenu', e => { if (g?.touch) e.preventDefault(); });
 addEventListener('click', e => {
   if (!blocked || !list.contains(e.target)) return; // 出てきた窓のボタンは止めない
