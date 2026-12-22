@@ -1,0 +1,8 @@
+node_modules/
+*.log
+.firebase/
+.firebaserc
+.shots/
+# 途中の見本（基準は final.html だけ）
+docs/mock/*
+!docs/mock/final.html

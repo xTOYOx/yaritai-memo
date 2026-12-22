@@ -1,0 +1,65 @@
+rules_version = '2';
+// 合言葉から計算した 64 桁の番号が、置き場所の名前になっている。番号を知らない人は読めない。
+// rooms/{番号} は管理画面からだけ作れる。
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function open(room) {
+      return room.matches('^[0-9a-f]{64}$') && exists(/databases/$(db)/documents/rooms/$(room));
+    }
+    function text(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function day(v) { return v is string && v.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$'); }
+
+    function ticket(d) {
+      let keys = ['title', 'date', 'place', 'link', 'color', 'by', 'createdAt', 'wants', 'comments',
+                  'photoId', 'photoY', 'photoK', 'doneOn', 'doneNote'];
+      return d.keys().hasOnly(keys) && d.keys().hasAll(keys)
+        && text(d.title, 1, 60) && day(d.date) && text(d.place, 0, 40)
+        && text(d.link, 0, 500) && d.link.matches('^(https?://.*)?$')
+        && d.color in ['sky', 'pink', 'orange', 'green', 'kraft', 'violet', 'white', 'night']
+        && text(d.by, 1, 12) && d.createdAt is timestamp
+        && d.wants is list && d.wants.size() <= 50
+        && d.comments is list && d.comments.size() <= 200
+        && text(d.photoId, 0, 40)
+        && d.photoY is number && d.photoY >= 0 && d.photoY <= 100
+        && d.photoK is number && d.photoK >= 0 && d.photoK <= 0.8
+        && day(d.doneOn) && text(d.doneNote, 0, 200);
+    }
+    // ルールにはくり返しが無いので、今回足した 1 件だけを調べる
+    function wantOk(now, old) {
+      let added = now.removeAll(old);
+      return added.size() == 0 || (added.size() == 1 && text(added[0], 1, 12));
+    }
+    function comment(c) {
+      return c is map && c.keys().hasOnly(['id', 'by', 'text', 'at']) && c.keys().hasAll(['id', 'by', 'text', 'at'])
+        && text(c.id, 1, 40) && text(c.by, 1, 12) && text(c.text, 1, 140) && c.at is int;
+    }
+    function commentOk(now, old) {
+      let added = now.removeAll(old);
+      return added.size() == 0 || (added.size() == 1 && comment(added[0]));
+    }
+
+    match /rooms/{room} {
+      allow get: if true;
+
+      match /tickets/{id} {
+        allow read, delete: if open(room);
+        // 取り消しは元の時刻で作り直すので、今より前の時刻なら通す
+        allow create: if open(room) && ticket(request.resource.data)
+          && request.resource.data.createdAt <= request.time;
+        allow update: if open(room) && ticket(request.resource.data)
+          && request.resource.data.by == resource.data.by
+          && request.resource.data.createdAt == resource.data.createdAt
+          && wantOk(request.resource.data.wants, resource.data.wants)
+          && commentOk(request.resource.data.comments, resource.data.comments);
+      }
+
+      match /photos/{id} {
+        allow get, delete: if open(room);
+        allow create: if open(room)
+          && request.resource.data.keys().hasOnly(['data', 'ticketId'])
+          && request.resource.data.data is bytes && request.resource.data.data.size() <= 200 * 1024
+          && text(request.resource.data.ticketId, 1, 40);
+      }
+    }
+  }
+}
