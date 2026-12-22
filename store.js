@@ -69,6 +69,8 @@ export async function saveNew(id, fields, photoBytes) {
 export async function saveEdit(ticket, patch, photo) {
   const batch = writeBatch(db);
   const changes = numbers(patch);
+  // 全項目を渡されても、ほかの人の直しを上書きしない
+  for (const k in changes) if (changes[k] === ticket[k]) delete changes[k];
   if (photo !== undefined) {
     changes.photoId = photo ? newId() : '';
     if (photo) putPhoto(batch, changes.photoId, photo, ticket.id);

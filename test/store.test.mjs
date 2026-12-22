@@ -102,6 +102,14 @@ test('ひとことの追加と削除、やった！', async () => {
   await got('b', id, x => x.doneOn === '2027-01-18' && x.doneNote === '楽しかった');
 });
 
+test('編集は変えた項目だけ書くので、ほかの人の直しが残る', async () => {
+  const { id } = await made();
+  const old = await got('a', id);
+  await b.saveEdit(await got('b', id), { title: '鍋' });
+  await a.saveEdit(old, { title: old.title, place: '渋谷' });
+  await got('b', id, t => t.title === '鍋' && t.place === '渋谷');
+});
+
 test('写真: もう片方で読める。差し替えと外すで、古い写真は消える', async () => {
   const { id, photoId } = await made(new Uint8Array([1, 2, 3]));
   await got('b', id);
