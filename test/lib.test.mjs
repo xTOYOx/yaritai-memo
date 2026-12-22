@@ -36,6 +36,8 @@ test('cleanTicket: 欠け・型違いでも落ちない', () => {
   assert.deepEqual([t.photoY, t.photoK, t.link, t.doneOn, t.pending], [50, 0.6, '', '', false]);
   assert.equal(cleanTicket('x', null, true).pending, true);
   assert.equal(cleanTicket('x', { color: 'constructor' }).color, 'sky');
+  const arr = cleanTicket('x', { color: ['night'], link: ['https://a.example/'], date: ['2027-01-17'], doneOn: ['2027-01-17'] });
+  assert.deepEqual([arr.color, arr.link, arr.date, arr.doneOn], ['sky', '', '', '']);
 });
 test('cleanTicket: createdAt・wants・link・写真の値', () => {
   assert.equal(cleanTicket('x', { createdAt: { toMillis: () => 123 } }).createdAt, 123);

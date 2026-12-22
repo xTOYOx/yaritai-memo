@@ -9,7 +9,7 @@ export const LIMIT = { title: 60, place: 40, link: 500, name: 12, comment: 140, 
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
-const colorName = c => Object.hasOwn(PAPER, c) ? c : 'sky';
+const colorName = c => typeof c === 'string' && Object.hasOwn(PAPER, c) ? c : 'sky';
 export function paperStyle(color) {
   const c = colorName(color), p = PAPER[c];
   return `--by:${p[1]};--pi:${p[2]};--band:${p[2]};--mark:${p[3]};--lite:${p[4]};--pg:${c === 'night' ? '#2c2925' : `color-mix(in srgb,${p[1]} 38%,#fff)`}`;
@@ -32,9 +32,9 @@ export const today = (now = new Date()) =>
   `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
 // firestore.rules と同じく小文字の http/https だけ
-const isLink = s => /^https?:\/\/\S+$/.test(s);
+const isLink = s => typeof s === 'string' && /^https?:\/\/\S+$/.test(s);
 const str = v => typeof v === 'string' ? v : '';
-const day = v => dateParts(v) ? v : '';
+const day = v => typeof v === 'string' && dateParts(v) ? v : '';
 const num = (v, max, def) => Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : def;
 
 export function cleanTicket(id, raw, pending = false) {
