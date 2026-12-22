@@ -481,8 +481,8 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
       assert.equal(await text(page, `${card(id)} .info span:last-child`), evil);
       assert.equal(await text(page, '#bk h2'), evil);
       assert.equal(await text(page, '#bk .where'), evil);
-      assert.equal(await text(page, '#bk .cms p span'), evil);
-      assert.equal(await text(page, '#bk .cms p b'), name);
+      assert.equal(await text(page, '#bk .msg p'), evil);
+      if (page === b) assert.equal(await text(page, '#bk .msg b'), name); // 自分のひとことには名前を出さない
       assert.equal(await text(page, '#bk .cast span'), name);
       assert.equal(await text(page, `${card(id)} .who2 span`), name);
     }
@@ -595,10 +595,10 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     assert.ok(two > one, `伸びない ${one}→${two}`);
     assert.deepEqual((await room.tickets())[0].comments, [], 'Shift+Enter で送られた');
     await page.keyboard.press('Enter');
-    await waitText(page, '#bk .cms p span', '一行目');
+    await waitText(page, '#bk .msg p', '一行目');
     assert.equal(await h(), one, '送った後に戻らない');
     await poll(async () => (await room.tickets())[0].comments[0]?.text === '一行目\n二行目', '改行のまま届く');
-    const lines = await page.$eval('#bk .cms p span', e => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)));
+    const lines = await page.$eval('#bk .msg p', e => Math.floor(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)));
     assert.equal(lines, 2, '改行して見える');
     // 改行を打たなくても、1 列に入りきらなければ折り返して伸びる。上限の後は中で動く
     await page.type('#bk [name=say]', 'あ'.repeat(40));
@@ -619,6 +619,27 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     assert.equal(await page.$eval('#bk [name=say]', e => e.value), '上\n下');
     await page.click('#bk .mini');
     await poll(async () => (await room.tickets())[0].comments[0]?.text === '上\n下', '届く');
+  });
+
+  test('22 ひとことは下が新しく、さかのぼって読んでいる所は動かない', async t => {
+    const room = await makeRoom();
+    const talk = n => Array.from({ length: n }, (_, i) => ({ id: `c${i}`, by: 'ユイ', text: `その${i}`, at: Date.now() - 1000 * (99 - i) }));
+    await room.seed('x', { comments: talk(30) });
+    const { page } = await user(t, 'ハル', room);
+    await openBook(page, 'x');
+    const gap = () => page.$eval('#bk .cms', e => Math.round(e.scrollHeight - e.scrollTop - e.clientHeight));
+    assert.ok(await gap() <= 1, '開いた時にいちばん新しい所が見えない');
+    await room.patch('x', { comments: talk(31) });
+    await waitText(page, '#bk .cms', 'その30');
+    assert.ok(await gap() <= 1, '下を見ている時に付いていかない');
+    await page.$eval('#bk .cms', e => { e.scrollTop = 100; });
+    await room.patch('x', { comments: talk(32) });
+    await waitText(page, '#bk .cms', 'その31');
+    assert.equal(await page.$eval('#bk .cms', e => e.scrollTop), 100, '読んでいる所が動いた');
+    await comment(page, '自分の');
+    await waitText(page, '#bk .msg.mine', '自分の');
+    await until(page, () => { const e = document.querySelector('#bk .cms'); return e.scrollHeight - e.scrollTop - e.clientHeight <= 1; });
+    assert.equal(await page.$eval('#bk .cms > :last-child p', e => e.textContent), '自分の');
   });
 
   test('13 コピーした文が設計書の形', async t => {
@@ -702,9 +723,9 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
       const id = await room.seed('book', { title: '動かない窓の券', date: '2027-01-17', place: '品川', link: 'https://example.com/a', wants: ['ハル'] });
       const page = (await user(t, 'ハル', room, size)).page;
       await openBook(page, id);
-      // スマホはチラシ全体が流れるので、ひとことの一覧と中のページの高さは増えてよい
-      const parts = ['#detail', '.book', '.leaf', '#bk .hero', '#bk .rule', '#bk .cast', '#bk .say', '#bk .say textarea',
-        '.ops', '.ops button', '.tear2', '.tear2 button', ...(size === PC ? ['.inside', '#bk .body', '#bk .cms'] : [])];
+      // 名前が 2 行になると、ひとことの一覧がその分だけ縮む（押す所は動かない）
+      const parts = ['#detail', '.book', '.leaf', '#bk .hero', '#bk .say', '#bk .say textarea',
+        '.ops', '.ops button', '.tear2', '.tear2 button', '.inside', '#bk .body'];
       const measure = async () => {
         await page.$eval('.book', e => { e.scrollTop = 0; });
         return rects(page, parts);
@@ -717,14 +738,14 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
         await same('やりたい！');
       }
       await room.patch(id, { comments: Array.from({ length: 20 }, (_, i) => ({ id: `m${i}`, by: i % 2 ? 'ハル' : 'ながいなまえの人です', text: `ひとこと${i} `.repeat(6), at: i })) });
-      await until(page, () => document.querySelectorAll('#bk .cms p').length === 20);
+      await until(page, () => document.querySelectorAll('#bk .msg').length === 20);
       await same('ひとこと 20 件');
       await room.patch(id, { wants: ['ハル', ...Array.from({ length: 19 }, (_, i) => `なまえが長い人その${i}`)] });
       await until(page, () => document.querySelectorAll('#bk .cast span').length === 20);
       await same('名前 20 人');
       const full = await noBars(page, '#detail');
       assert.ok(full.some(n => n.includes('cast')), `名前の枠があふれていない ${full}`);
-      assert.ok(full.some(n => n.includes(size === PC ? 'cms' : 'book')), `流れる枠があふれていない ${full}`);
+      assert.ok(full.some(n => n.includes('cms')), `流れる枠があふれていない ${full}`);
     });
 
     test(`15 操作列は動かない（${at}）`, async t => {

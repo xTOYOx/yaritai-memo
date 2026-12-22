@@ -18,7 +18,8 @@ const leaf = t => {
   return `<section class="pg cover ${t.photoId ? 'ph' : 'tx'}">${t.photoId
     ? `<button class="shot" data-fit aria-label="写真の全体を見る"><img data-photo="${esc(t.photoId)}" style="object-position:50% ${t.photoY}%" alt=""></button>`
     : '<div class="frm"></div>'}
-<div class="ttl"><h2 id="dt" class="${L}">${t.photoId ? esc(t.title) : tcy(t.title)}</h2><div class="orn"><i></i></div><p class="from">${esc(t.by)}からのおさそい</p></div></section>
+<div class="ttl"><h2 id="dt" class="${L}">${t.photoId ? esc(t.title) : tcy(t.title)}</h2><div class="orn"><i></i></div><p class="from">${esc(t.by)}からのおさそい</p></div>
+<p class="ops"><button data-done>${t.doneOn ? 'やりたいに戻す' : 'やった！にする'}</button><button data-edit>編集</button><button data-del>削除</button></p></section>
 <div class="pg outer" aria-hidden="true"><div class="frm"></div><b>${esc(t.title)}</b><div class="orn"><i></i></div></div>`;
 };
 const hero = t => {
@@ -26,11 +27,16 @@ const hero = t => {
   return `<div class="date">${d ? `<b>${d.md}</b><span>${d.year}年<br>${d.wd}曜日</span>` : '<b class="no">いつか</b>'}</div>
 <div><p class="where ${t.place ? '' : 'no'}">${esc(t.place) || '場所はこれから'}</p>${t.link ? `<a class="url" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer">${esc(host(t.link))}</a>` : ''}</div>`;
 };
-// 一覧の先頭に入れる。上に差し込むと、入力欄が下がってしまう
-const review = t => t.doneOn && t.doneNote ? `<p class="review"><b>感想</b><span>${esc(t.doneNote)}</span></p>` : '';
-const comments = t => [...t.comments].reverse().map(c =>
-  `<p><b>${esc(c.by)}</b><span>${esc(c.text)}</span>${c.by === state.me ? `<button class="del" data-drop="${esc(c.id)}" aria-label="このひとことを消す">消す</button>` : ''}</p>`).join('')
-  || '<p class="none">まだありません</p>';
+const clock = at => {
+  const d = new Date(at), time = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return d.toDateString() === new Date().toDateString() ? time : `${d.getMonth() + 1}/${d.getDate()} ${time}`;
+};
+const comments = t => t.comments.map((c, i, all) => {
+  const mine = c.by === state.me, cont = all[i - 1]?.by === c.by;
+  return `<div class="msg${mine ? ' mine' : ''}${cont ? ' cont' : ''}">${mine || cont ? '' : `<b>${esc(c.by)}</b>`}<p>${esc(c.text)}</p><small>${clock(c.at)}${mine ? `<button class="del" data-drop="${esc(c.id)}" aria-label="このひとことを消す">消す</button>` : ''}</small></div>`;
+}).join('') || '<p class="none">まだありません<br>最初のひとことをどうぞ</p>';
+const atEnd = () => { const c = $('.cms', bk); return c.scrollHeight - c.scrollTop - c.clientHeight < 40; };
+const toEnd = () => { const c = $('.cms', bk); c.scrollTop = c.scrollHeight; };
 
 // 変わった枠だけ描き直す
 const put = (sel, html) => {
@@ -44,6 +50,7 @@ function paint(t) {
   const typing = focus?.name === 'say' && focus, top = typing && typing.getBoundingClientRect().top;
   const style = paperStyle(t.color), book = $('.book', bk);
   if (book.paper !== style) book.style.cssText = book.paper = style;
+  book.classList.toggle('dark', t.color === 'night');
 
   const cover = $('.leaf', bk), html = leaf(t);
   if (cover.html !== html) {
@@ -60,22 +67,24 @@ function paint(t) {
   }
 
   put('.hero', hero(t));
-  put('.sec i', `${t.wants.length}人`);
+  put('.who i', `${t.wants.length}人`);
   put('.cast', t.wants.map(n => `<span>${esc(n)}</span>`).join('') || 'まだいない');
-  put('.cms', review(t) + comments(t));
-  put('[data-done]', t.doneOn ? 'やりたいに戻す' : 'やった！にする');
+  put('.review', t.doneOn && t.doneNote ? `<b>感想</b>${esc(t.doneNote)}` : '');
+  // いちばん下を見ている時だけ、新しいひとことに付いていく。さかのぼって読んでいる所は動かさない
+  const end = atEnd();
+  put('.cms', comments(t));
+  if (end) toEnd();
   // 「閉じる」などは作り直さず、先頭の「やりたい！」だけ替える
   const tear = $('.tear2', bk), want = wantBtn(t);
   if (tear.html !== want) {
     tear.firstElementChild.outerHTML = tear.html = want;
   }
 
-  // 動くのはスマホでは .book、背の低い画面では .body。片方で直れば残りは 0
-  if (typing) for (const el of [book, $('.body', bk)]) el.scrollTop += typing.getBoundingClientRect().top - top;
+  if (typing) book.scrollTop += typing.getBoundingClientRect().top - top; // 動くのは小さいスマホだけ
 
   // 描き直しで消えた所に focus があれば戻す
   if (focus && !focus.isConnected) {
-    const key = ['fit', 'drop', 'want'].find(k => k in focus.dataset);
+    const key = ['fit', 'drop', 'want', 'done', 'edit', 'del'].find(k => k in focus.dataset);
     const same = key && [...bk.querySelectorAll(`[data-${key}]`)].find(b => b.dataset[key] === focus.dataset[key]);
     (same || $('.body', bk)).focus({ preventScroll: true });
   }
@@ -87,15 +96,15 @@ export function openBook(id) {
   cur = id;
   bk.innerHTML = `<div class="book opening"><div class="leaf"></div>
 <section class="pg inside"><div class="body" tabindex="-1">
-<div class="hero"></div><div class="rule"></div>
-<p class="sec">やりたい！<i></i></p><p class="cast"></p>
-<p class="sec">ひとこと</p>
+<div class="hero"></div>
+<div class="who"><span>やりたい！<i></i></span><p class="cast"></p></div><p class="review"></p><div class="rule"></div>
+<div class="cms" role="log" aria-label="ひとこと"></div>
 <form class="say"><textarea name="say" rows="1" maxlength="${LIMIT.comment}" aria-label="ひとことを書く" placeholder="ひとことを書く" autocomplete="off" enterkeyhint="${touch ? 'enter' : 'send'}"></textarea><button class="mini">送る</button></form>
-<div class="cms"></div>
-</div><p class="ops"><button data-done></button><button data-edit>編集</button><button data-del>削除</button></p>
+</div>
 <div class="tear2"><span></span>${copyBtn(t)}<button class="want" data-close>閉じる</button></div></section></div>`;
   paint(t);
   D.showModal();
+  toEnd();
   $('.body', bk).focus({ preventScroll: true });
 }
 
@@ -149,7 +158,12 @@ D.addEventListener('keydown', e => {
   e.preventDefault();
   e.target.form.requestSubmit();
 });
-const grow = el => { el.style.height = ''; el.style.height = `${el.scrollHeight}px`; };
+const grow = el => {
+  const end = atEnd();
+  el.style.height = '';
+  el.style.height = `${el.scrollHeight}px`;
+  if (end) toEnd();
+};
 D.addEventListener('input', e => { if (e.target.name === 'say') grow(e.target); });
 D.addEventListener('submit', e => {
   e.preventDefault();
@@ -159,6 +173,6 @@ D.addEventListener('submit', e => {
   input.value = '';
   grow(input);
   input.focus({ preventScroll: true });
-  $('.cms', bk).scrollTop = 0; // 新しい順なので、送った物は先頭
+  toEnd(); // 送った物が見えるように
   act(store.addComment(cur, { id: store.newId(), by: state.me, text, at: Date.now() }));
 });

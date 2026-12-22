@@ -156,50 +156,67 @@ input[type=range]{min-height:36px;padding:0;border:0;background:none!important;a
 .shot.whole{cursor:zoom-in}
 .shot.whole img{object-fit:contain}
 .shot:focus-visible{outline-offset:-4px;outline-color:var(--p)}
-.cover.ph .ttl{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:8px 40px 14px}
+.cover.ph .ttl{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;padding:8px 40px 0}
+.cover.ph .ops{margin-bottom:14px}
 .cover.ph h2.long{font-size:22px}
 /* 写真なし：縦書きの題名 */
-.cover.tx .ttl{display:flex;flex-direction:row-reverse;align-items:center;justify-content:center;gap:30px;height:100%;padding:62px 50px}
+.cover.tx .ttl{display:flex;flex-direction:row-reverse;align-items:center;justify-content:center;gap:30px;height:100%;padding:58px 50px 92px}
 .cover.tx h2{writing-mode:vertical-rl;text-align:start;font-size:54px;line-height:1.4;letter-spacing:.06em;max-height:100%}
 .cover.tx h2.mid{font-size:46px}
 .cover.tx h2.long{font-size:32px}
 .cover.tx .from{writing-mode:vertical-rl;align-self:flex-end;letter-spacing:.2em}
 .cover.tx .orn{display:none}
 .tcy{text-combine-upright:all}
-/* 中のページ：淡い紙。日にちを主役に */
+/* 中のページ：上に日にち・場所・人を小さくまとめ、残りは全部ひとこと */
 .inside{display:flex;flex-direction:column;overflow:hidden;background:var(--pg)}
 .inside::before{content:"";position:absolute;inset:0 auto 0 0;width:46px;background:linear-gradient(270deg,transparent,#0000001c);pointer-events:none;z-index:1}
-.body{flex:1;min-height:0;display:flex;flex-direction:column;padding:32px 38px 0 44px;outline:0}
-.hero{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;height:112px}
-.date{display:flex;align-items:flex-end;gap:10px;padding-right:22px;border-right:1px solid var(--pi)}
-.date b{font:700 64px/1 var(--title);letter-spacing:-.02em}
-.date b.no{font-size:42px;letter-spacing:.06em;line-height:1.5}
-.date span{font:700 16px/1.45 var(--title);padding-bottom:5px}
-.where{font:700 23px/1.4 var(--title);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.where.no{font-size:18px}
-.url{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;line-height:1.6;vertical-align:top;margin-top:4px;text-underline-offset:4px}
-.rule{flex:none;height:6px;border:solid var(--pi);border-width:2.5px 0 1px;margin:14px 0 14px}
-.sec{flex:none;display:flex;align-items:baseline;justify-content:space-between;font:700 16px/1.4 var(--title);letter-spacing:.12em}
-.sec i{font-style:normal;letter-spacing:0}
-.cast{flex:none;height:62px;margin:6px 0 12px;overflow-y:auto;font:700 19px/1.6 var(--title);overflow-wrap:anywhere}
-.cast span{display:inline-block;margin-right:1.1em}
-.say{flex:none;flex-direction:row;height:auto;gap:0;margin:6px 0 0;border-bottom:1.5px solid var(--pi)}
-/* 書いた分だけ 4 行まで伸び、その先は中で動く */
-body .say textarea{flex:1;margin:0;min-width:0;height:46px;min-height:46px;max-height:124px;padding:9px 2px;line-height:1.55;resize:none;overflow-y:auto;background:none;color:var(--pi);border:0;border-radius:0}
+.body{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 30px 14px 44px;outline:0}
+.hero{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;height:56px}
+.date{display:flex;align-items:flex-end;gap:8px;padding-right:16px;border-right:1px solid var(--pi)}
+.date b{font:700 40px/1 var(--title);letter-spacing:-.02em}
+.date b.no{font-size:28px;letter-spacing:.06em;line-height:1.4}
+.date span{font:700 13px/1.4 var(--title);padding-bottom:1px}
+.hero>div+div{max-height:56px;overflow-y:auto}
+.where{font:700 18px/1.4 var(--title);overflow-wrap:anywhere}
+.where.no{font-size:16px}
+.url{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;line-height:1.6;vertical-align:top;text-underline-offset:3px}
+.who{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;margin-top:8px;font:700 16px/26px var(--title)}
+.who i{font-style:normal;margin-left:5px}
+.cast{max-height:52px;overflow-y:auto;overflow-wrap:anywhere}
+.cast span{display:inline-block;margin-right:.9em}
+.review{flex:none;max-height:52px;overflow-y:auto;margin-top:4px;font-size:15px;line-height:26px;overflow-wrap:anywhere}
+.review b{font-family:var(--title);margin-right:14px}
+.rule{flex:none;height:5px;border:solid var(--pi);border-width:2px 0 1px;margin:10px 0 0}
+/* ひとこと：新しい物が下。少ない時も入力欄のそばに寄せる */
+.cms{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;padding:14px 0 12px;mask-image:linear-gradient(transparent,#000 14px calc(100% - 10px),transparent)}
+.cms::before{content:"";margin-top:auto}
+.msg{flex:none;align-self:flex-start;max-width:82%;margin-top:10px}
+.msg.cont{margin-top:4px}
+.msg b{display:block;font:700 14px/1.5 var(--title)}
+.msg p{width:fit-content;padding:7px 13px 8px;border-radius:3px 13px 13px 13px;background:color-mix(in srgb,#fff 78%,var(--by));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pi) 22%,transparent);font-size:16px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg small{display:block;font-size:12.5px;line-height:1.7}
+.msg.mine{align-self:flex-end}
+.msg.mine p{margin-left:auto;border-radius:13px 13px 3px 13px;background:var(--pi);color:var(--p);box-shadow:none}
+.msg.mine small{text-align:right}
+.none{margin:auto;text-align:center;font:700 16px/1.9 var(--title);opacity:.8}
+.del{min-height:24px;padding:0 0 0 12px;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.say{flex:none;flex-direction:row;height:auto;gap:0;padding:0 4px 0 14px;border-radius:3px;background:color-mix(in srgb,#fff 78%,var(--by));box-shadow:inset 0 0 0 1.5px var(--pi)}
+/* 書いた分だけ 4 行まで上に伸び、その先は中で動く */
+body .say textarea{flex:1;margin:0;min-width:0;height:46px;min-height:46px;max-height:124px;padding:9px 0;line-height:1.55;resize:none;overflow-y:auto;background:none;color:var(--pi);border:0;border-radius:0}
 .say textarea::placeholder{color:inherit;opacity:.75}
-.say:focus-within{box-shadow:0 2px 0 var(--pi)}
+.say:focus-within{box-shadow:inset 0 0 0 2.5px var(--pi)}
 .say textarea:focus-visible{outline:0}
-.mini{align-self:flex-start;height:46px;padding:0 4px 0 14px;font-weight:700}
+.mini{align-self:flex-end;height:46px;padding:0 12px;font-weight:700}
 .mini:hover{text-decoration:underline;text-underline-offset:5px}
-.cms{flex:1;min-height:0;overflow-y:auto;padding:8px 0 26px;mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
-.cms p{display:grid;grid-template-columns:5.2em 1fr;gap:10px;padding:5px 2px;font-size:16px;overflow-wrap:anywhere}
-.cms b{font-family:var(--title);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cms span{white-space:pre-wrap}
-.cms p.none{display:block;opacity:.8}
-.ops{flex:none;display:flex;gap:22px;padding:0 38px 8px 44px}
+/* 夜の紙だけ、白を混ぜると文字が読めなくなる */
+.book.dark .msg:not(.mine) p,.book.dark .say{background:#3b3731}
+/* 券への操作は表紙に置く */
+.ops{flex:none;display:flex;justify-content:center;gap:24px}
 .ops button{min-height:44px;padding:0;font-weight:700;font-size:15px;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
+.cover .ops{color:var(--p);--focus:var(--p)}
+.cover.tx .ops{position:absolute;left:0;right:0;bottom:36px}
 /* 操作の帯：券と同じ紙の色 */
-.tear2{flex:none;position:relative;display:grid;grid-template-columns:1fr 1.35fr .8fr;gap:10px;padding:20px 30px 20px 44px;background:var(--p)}
+.tear2{flex:none;position:relative;display:grid;grid-template-columns:1fr 1.35fr .8fr;gap:10px;padding:14px 30px 14px 44px;background:var(--p)}
 .tear2 .want,.tear2 .copy{position:relative;width:auto;min-height:50px;padding:0;border-radius:3px;font-size:15px}
 .tear2 .want{box-shadow:inset 0 0 0 1.5px var(--pi)}
 .tear2 .copy{background:var(--pi);color:var(--p)}
@@ -212,47 +229,38 @@ body .say textarea{flex:1;margin:0;min-width:0;height:46px;min-height:46px;max-h
 @keyframes flyer{from{transform:translateY(60px) rotate(-3deg) scale(.92);opacity:0}}
 @media(max-width:760px){
   #detail{width:calc(100vw - 20px);height:calc(100dvh - 24px)}
-  /* チラシ全体が動き、操作だけ下に貼り付く */
+  /* 表紙を小さくして、残りをひとことに使う。入りきらない時だけ全体が動く */
   .book{display:flex;flex-direction:column;overflow-y:auto;background:var(--pg)}
   .leaf{flex:none}
-  .inside{flex:1 0 auto;overflow:visible}
-  .cms{flex:none;overflow:visible;mask-image:none}
-  .body{flex:1 0 auto}
-  .ops{position:sticky;bottom:84px;z-index:2;background:var(--pg)}
-  .tear2{position:sticky!important;bottom:0;z-index:2;height:84px}
+  .inside{flex:1 0 400px}
   .leaf{transform-style:flat}
   .leaf .pg{position:relative}
   .outer,.cover::after,.inside::before,.frm{display:none}
-  .shot{height:min(210px,25dvh)}
-  .cover.ph .ttl{flex:none;gap:9px;padding:14px 22px 16px}
-  .cover h2,.cover.ph h2.long{font-size:23px}
-  .cover.tx .ttl{flex-direction:column;gap:12px;height:auto;padding:26px 22px 24px}
-  .cover.tx .orn{display:flex;order:1}
+  .shot{height:min(150px,18dvh)}
+  .cover.ph .ttl{flex:none;gap:2px;padding:11px 22px 0}
+  .cover h2,.cover.ph h2.long{font-size:22px}
+  .cover.tx .ttl{flex-direction:column;gap:2px;height:auto;padding:18px 22px 0}
+  .cover .orn{display:none}
+  .cover.tx .ops,.cover.ph .ops{position:static;margin:0 0 4px}
   .cover.tx .from{order:2;writing-mode:horizontal-tb;align-self:center}
-  .cover.tx h2{writing-mode:horizontal-tb;text-align:center;font-size:30px}
-  .cover.tx h2.mid{font-size:27px}
-  .cover.tx h2.long{font-size:22px}
-  .from{font-size:15px}
-  .body{padding:12px 20px 0}
-  .hero{height:80px;gap:14px}
-  .date{padding-right:14px;gap:7px}
-  .date b{font-size:46px}
-  .date b.no{font-size:32px}
-  .date span{font-size:14px;padding-bottom:2px}
-  .where{font-size:19px}
-  .rule{margin:8px 0 10px}
-  .cast{height:54px;font-size:17px;margin:4px 0 8px}
-  .ops{padding:0 20px 6px}
-  .tear2{padding:16px 14px 14px;gap:8px;grid-template-columns:1fr 1.25fr .62fr}
+  .cover.tx h2{writing-mode:horizontal-tb;text-align:center;font-size:27px}
+  .cover.tx h2.mid{font-size:24px}
+  .cover h2.long,.cover.ph h2.long,.cover.tx h2.long{font-size:19px}
+  .from{font-size:14px}
+  .body{padding:12px 16px 10px}
+  .hero{gap:12px;height:50px}
+  .date{padding-right:12px;gap:6px}
+  .date b{font-size:34px}
+  .date b.no{font-size:25px}
+  .date span{font-size:12.5px}
+  .hero>div+div{max-height:50px}
+  .where{font-size:16px}
+  .who{margin-top:5px;font-size:15px}
+  .tear2{padding:11px 14px;gap:8px;grid-template-columns:1fr 1.25fr .62fr}
   .tear2 .want,.tear2 .copy{font-size:14px}
   .tear2 .want[aria-pressed=true]{padding-left:14px}
   .opening{animation:flyer .4s cubic-bezier(.2,.7,.2,1) both}
   .opening .leaf{animation:none}
-}
-/* 背の低い画面では、ひとことだけでなく右のページごと動かす */
-@media(max-height:700px) and (min-width:761px){
-  .body{overflow-y:auto;mask-image:linear-gradient(#000 calc(100% - 22px),transparent)}
-  .cms{flex:none;overflow:visible;mask-image:none}
 }
 @media(prefers-reduced-motion:reduce){
   .opening,.opening .leaf{animation:none}
@@ -416,9 +424,6 @@ body #write .big input{font:700 24px/1.4 var(--title)}
 .tk.gone>*{visibility:hidden}.tk.gone:hover{translate:none!important;box-shadow:none!important}
 .tk.gone::after{content:attr(data-why);position:absolute;inset:0;display:grid;place-items:center;font:700 18px/1.6 var(--title)}
 .empty{padding:90px 20px;text-align:center;font:700 20px/2 var(--title)}.empty .btn{margin-top:18px}
-/* やった！の感想 */
-.cms .review{margin-bottom:6px;padding-bottom:9px;border-bottom:1px solid;font-weight:700}
-.cms p:has(.del){grid-template-columns:5.2em 1fr auto}.del{min-height:28px;padding:0 4px;font-size:14px;text-decoration:underline;text-underline-offset:4px}
 @media(max-width:600px){.stampd{width:auto;flex:none;padding:0 16px;font-size:16px}.small .scroll{padding:20px 18px}.small .foot{padding:12px 18px}}
 /* 「やった日順」に替わっても並び順の操作が動かないように幅を取る */
 .sort button:first-child{min-width:7em;text-align:right}
