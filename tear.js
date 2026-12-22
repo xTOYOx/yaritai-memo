@@ -2,7 +2,7 @@
 import { $, state, toast } from './ui.js';
 import { openDone } from './write.js';
 
-const HOLD = 300, FAR = 140, BACK = 0.5; // 長押しの長さ（ms）、ちぎれるまでに引く長さ（px）、手前に起きた紙の見かけの長さ
+const HOLD = 300, BACK = 0.3; // 長押しの長さ（ms）、手前に起きた紙の見かけの長さ
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const list = $('#list');
 let g = null; // いまの指
@@ -21,11 +21,15 @@ function begin() {
   card.insertAdjacentHTML('beforeend', `<svg class="flap" style="left:${x}px;top:${y}px" width="${W}" height="${H}" aria-hidden="true">
 <linearGradient id="fold-${id}" gradientUnits="userSpaceOnUse"><stop stop-opacity=".2"/><stop offset=".14" stop-color="#fff" stop-opacity=".3"/><stop offset=".36" stop-opacity=".03"/><stop offset="1" stop-opacity=".08"/></linearGradient>
 <clipPath id="edge-${id}"><polygon/></clipPath><polygon/><polygon fill="url(#fold-${id})"/><g clip-path="url(#edge-${id})"><line/></g></svg>`);
-  Object.assign(g, { lead: 0, x0: x, y0: y, flap: card.lastElementChild, box: [[0, 0], [W, 0], [W, H], [0, H]],
+  Object.assign(g, { side, lead: 0, x0: x, y0: y, flap: card.lastElementChild, box: [[0, 0], [W, 0], [W, H], [0, H]],
     holes: side ? [[0, 0], [0, H]] : [[0, 0], [W, 0]] }); // 切り取り線の両端
   aim(g);
   // つまむ角。PC は付いていない右上、スマホは近い方の上の角
   g.tip = !side && g.q[0] < W / 2 ? [0, 0] : [W, 0];
+  g.end = side ? [0, H] : [W - g.tip[0], 0]; // 切り取り線の、最後にはがれる端
+  // 画面の下に余りが少ない時は、短く引いても端まで届くようにする
+  const low = bend(g, [g.q[0], g.q[1] + innerHeight - 24 - g.py]);
+  g.slack = Math.min(BACK, Math.max(0, low.reach / low.need - 1));
   const t = g;
   tween(t, 150, k => { t.lead = k; hold(t); }); // 角が指の所まで来る
   navigator.vibrate?.(8);
@@ -39,22 +43,31 @@ function aim(t) {
 
 const off = (t, p) => (p[0] - t.tip[0]) * t.a[0] + (p[1] - t.tip[1]) * t.a[1] + t.s; // 折り目からの距離。正の側がはがれた所
 
-// つまんだ角がちょうど指の所に来る折り目を決める
+// 角を q へ引いた時の折り目の向き a と、その向きに引いた長さ reach、線の端まではがすのに要る長さ need
+function bend(t, q) {
+  const v = [t.tip[0] - q[0], t.tip[1] - q[1]], dir = t.tip[0] ? 1 : -1;
+  // 横に引いても線がまとめて外れないよう、傾きに限りを付ける
+  const x = Math.min(0.8, Math.max(t.side ? 0 : 0.4, v[0] * dir / (Math.hypot(...v) || 1)));
+  const a = [x * dir, -Math.sqrt(1 - x * x)];
+  return { v, a, reach: Math.max(0, v[0] * a[0] + v[1] * a[1]), need: (t.tip[0] - t.end[0]) * a[0] + (t.tip[1] - t.end[1]) * a[1] };
+}
+
+// つまんだ角がちょうど指の所に来るように折る
 function hold(t) {
-  const v = [0, 1].map(i => (t.tip[i] - t.q[i]) * t.lead), len = Math.hypot(...v);
-  t.a = len ? v.map(n => n / len) : [0, -1];
+  const { v, a, reach } = bend(t, t.q);
   // 10px おきに少し引っかかりながら、ぺり、ぺりと進む
-  const n = len / (1 + BACK) / 10, hole = Math.floor(n);
+  const n = reach * t.lead / (1 + t.slack) / 10, hole = Math.floor(n);
   if (t.hole < hole) navigator.vibrate?.(4);
   t.hole = hole;
+  t.a = a;
   t.s = 10 * (hole < 2 ? n : hole + (n - hole) ** 3);
-  t.back = t.s ? len / t.s - 1 : BACK;
+  t.v = t.s ? v.map(n => n * t.lead / t.s) : a; // はがれた所を裏返す向きと長さ
   peel(t);
 }
 
 function peel(t) {
-  const { a, s, back, flap, tip, box } = t;
-  const turn = p => { const d = off(t, p) * (1 + back); return [p[0] - d * a[0], p[1] - d * a[1]]; };
+  const { a, s, v, flap, tip, box } = t;
+  const turn = p => { const d = off(t, p); return [p[0] - d * v[0], p[1] - d * v[1]]; };
   const cross = (p, q) => { const k = off(t, p) / (off(t, p) - off(t, q)); return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]; };
   const keep = [], gone = [];
   box.forEach((p, i) => {
@@ -66,7 +79,7 @@ function peel(t) {
   for (const el of flap.querySelectorAll('polygon')) el.setAttribute('points', gone.map(turn).join(' '));
   const put = (el, p, q) => { for (const [k, v] of Object.entries({ x1: p[0], y1: p[1], x2: q[0], y2: q[1] })) el.setAttribute(k, v); };
   const root = tip.map((n, i) => n - a[i] * s);
-  put($('linearGradient', flap), root, root.map((n, i) => n - a[i] * s * back));
+  put($('linearGradient', flap), root, root.map((n, i) => n - a[i] * s * (v[0] * a[0] + v[1] * a[1] - 1)));
   const [p, q] = t.holes, up = [off(t, p) > 0, off(t, q) > 0], line = $('line', flap); // 裏返った切り取り線の穴
   line.style.display = up[0] || up[1] ? '' : 'none';
   if (up[0] || up[1]) put(line, up[0] ? turn(p) : cross(p, q), up[1] ? turn(q) : cross(p, q));
@@ -88,12 +101,11 @@ const tween = (t, ms, step) => new Promise(done => {
 // はがれ具合を to まで動かす
 const slide = (t, to, ms) => { const from = t.s; return tween(t, ms, k => { t.s = from + (to - from) * k; peel(t); }); };
 
-function pull(d) {
+function pull() {
   aim(g);
   if (g.torn) return peel(g);
   hold(g);
-  // 十分に引くか、切り取り線が端まではがれたら、残りが一気にちぎれる
-  if (d < FAR && !(d >= FAR / 2 && g.holes.every(p => off(g, p) > 0))) return;
+  if (off(g, g.end) <= 0) return; // 切り取り線が端まではがれたら、ちぎれる
   g.torn = true;
   navigator.vibrate?.(25);
   slide(g, Math.max(...g.box.map(p => g.s - off(g, p))) + 1, 140);
@@ -122,7 +134,7 @@ async function finish(cancelled) {
   setTimeout(() => { blocked = false; }, 400);
   const ticket = state.tickets.get(t.id);
   if (!t.torn || cancelled || !ticket || ticket.doneOn) {
-    if (t.touch && !t.moved && !cancelled) toast('下へ引くと、ちぎれます');
+    if (t.touch && !t.moved && !cancelled) toast('下まで引くと、ちぎれます');
     return restore(t);
   }
   await t.flap.animate([{}, { transform: 'translateY(240px) rotate(20deg)', opacity: 0 }],
@@ -131,6 +143,7 @@ async function finish(cancelled) {
   openDone(ticket, done => { if (done) t.flap.remove(); else restore(t); });
 }
 
+addEventListener('pointerdown', () => { blocked = false; }, true); // 新しく押した分は捨てない
 list.addEventListener('pointerdown', e => {
   const stub = e.target.closest('.tear'), card = stub?.closest('.tk:not(.gone,.tearing)');
   if (g || !card || !e.isPrimary || e.button) return;
@@ -150,7 +163,7 @@ addEventListener('pointermove', e => {
     begin();
   }
   g.moved ||= dy > 8;
-  pull(dy);
+  pull();
 });
 addEventListener('pointerup', e => { if (e.pointerId === g?.pointer) finish(); });
 addEventListener('pointercancel', e => { if (e.pointerId === g?.pointer) finish(true); });

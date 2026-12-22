@@ -379,7 +379,7 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     await openBook(a, id);
     assert.equal(await a.$('#bk [data-done]'), null, '「やった！にする」は開いた画面に出さない');
     await closeBook(a);
-    await tear(a, id, 160);
+    await tear(a, id, 360);
     await has(a, '#done[open]');
     await set(a, '#done [name=date]', '2026-12-20');
     await a.type('#done [name=note]', 'グミは溶ける');
@@ -701,8 +701,8 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     const place = () => page.$eval(`${card('x')} .tear`, e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(); });
     const first = await place();
     // 「やりたい！」のボタンの上から引いても、押したことにしない
-    for (const sel of ['.cnt', '.want', '.copy']) {
-      await tear(page, 'x', 60, sel);
+    for (const [sel, far] of [['.cnt', 60], ['.want', 60], ['.copy', 60], ['.cnt', 200]]) { // 200 は線の途中まで
+      await tear(page, 'x', far, sel);
       await whole();
       assert.equal(await page.$eval('#done', e => e.open), false);
     }
@@ -725,16 +725,22 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     // ちぎれた後も、角は指の所。一覧の枠の外へ出ても切れない
     await page.mouse.move(grip.x, grip.y);
     await page.mouse.down();
-    await page.mouse.move(grip.x + 60, grip.y + 200, { steps: 6 });
-    await tipAt(grip.x + 60, grip.y + 200);
+    await page.mouse.move(grip.x, grip.y + 30, { steps: 3 });
+    await page.mouse.move(grip.x + 160, grip.y + 150, { steps: 6 }); // 横へ大きく引いても、下まで行かなければ付いたまま
+    await tipAt(grip.x + 160, grip.y + 150);
+    assert.notEqual(await page.$eval(`${card('x')} .tear`, e => e.style.clipPath), 'polygon(0px 0px)');
+    await page.mouse.move(grip.x + 60, grip.y + 350, { steps: 6 });
+    await tipAt(grip.x + 60, grip.y + 350);
+    await until(page, s => document.querySelector(s).style.clipPath === 'polygon(0px 0px)', `${card('x')} .tear`);
     assert.equal(await page.$eval('.app', e => getComputedStyle(e).overflowX), 'visible');
     await page.mouse.up();
     await has(page, '#done[open]');
     await page.click('#done [data-close]');
     await whole();
     assert.equal(await page.$('.flap'), null);
-    await tear(page, 'x', 160, '.want');
+    await tear(page, 'x', 360, '.want');
     await has(page, '#done[open]');
+    assert.equal(await page.evaluate(() => String(getSelection())), '', '引いた先の文字が選ばれた');
     assert.ok(await page.$('.tearing'), 'ちぎれたまま窓が出る');
     await room.patch('x', { place: '海' }); // 引いている間に届いた変更は、戻った時に出る
     await page.click('#done [data-close]');
@@ -747,6 +753,24 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     await sleep(450); // 引いた直後の click を捨てる間
     await tap(page, `${card('x')} .want`);
     await has(page, `${card('x')} .want[aria-pressed="true"]`);
+  });
+  test('26 画面の下の端にある券も、画面の中で引ききってちぎれる', async t => {
+    const room = await makeRoom();
+    for (const k of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) await room.seed(k);
+    for (const [size, sel] of [[PC, '.cnt'], [{ width: 1280, height: 640 }, '.cnt'], [PC, '.copy']]) {
+      const { page } = await user(t, 'ハル', room, size);
+      const id = (await ids(page)).at(-1);
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      const p = await (await has(page, `${card(id)} .tear ${sel}`)).clickablePoint();
+      await page.mouse.move(p.x, p.y);
+      await page.mouse.down();
+      await page.mouse.move(p.x, size.height - 4, { steps: 10 });
+      await sleep(200);
+      const left = await page.$eval(`${card(id)} .tear`, e => [e.style.clipPath, innerHeight - e.getBoundingClientRect().bottom]);
+      await page.mouse.up();
+      assert.equal(left[0], 'polygon(0px 0px)', `${size.height} ${sel} 下の余り ${left[1]}`);
+      await has(page, '#done[open]');
+    }
   });
   test('25 スマホ：長押ししてから引くとちぎれ、ふつうのスクロールではちぎれない', async t => {
     const room = await makeRoom();
@@ -770,11 +794,11 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     await page.touchscreen.touchStart(p.x, p.y);
     await has(page, '.tearing');
     await page.touchscreen.touchEnd();
-    await waitText(page, '.toast', '下へ引くと');
+    await waitText(page, '.toast', '下まで引くと');
     await until(page, () => !document.querySelector('.tearing'));
     await sleep(450);
     const y = await page.evaluate(() => scrollY);
-    await swipe(await at('a'), 170, true);
+    await swipe(await at('a'), 230, true);
     await has(page, '#done[open]');
     assert.equal(await page.evaluate(() => scrollY), y, '引いている間に画面が動いた');
     await page.click('#done .foot .btn:not(.quiet)');

@@ -16,7 +16,7 @@ const face = t => `<div class="face ${t.photoId ? 'pic' : ''}">${bg(t)}<h2><butt
 <p class="info"><span class="cal ${t.date ? '' : 'no'}">${when(t.date) || 'いつか'}</span>${t.place ? `<span>${esc(t.place)}</span>` : ''}</p>
 <p class="who2"><span>${t.wants.map(esc).join('、') || 'まだいない'}</span>${t.comments.length ? `<span>ひとこと${t.comments.length}</span>` : ''}</p></div>
 <div class="band"><span>${esc(t.by)}からのおさそい</span></div>
-<div class="tear"${t.doneOn ? '' : ' title="下へ引いてちぎると「やった！」へ"'}><div class="cnt">${t.wants.length}<small>人</small></div>${wantBtn(t)}${copyBtn(t)}</div>`;
+<div class="tear"${t.doneOn ? '' : ' title="下まで引いてちぎると「やった！」へ"'}><div class="cnt">${t.wants.length}<small>人</small></div>${wantBtn(t)}${copyBtn(t)}</div>`;
 
 function card(id) {
   let el = cards.get(id);
