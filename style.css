@@ -280,7 +280,12 @@ body{--ink:#2d3047;--sub:#565a73;--cream:#fbf3dd;--gold:#efcf80;--main:#2d3047;-
 .tk-list .tk:hover{translate:0 -4px;box-shadow:0 1px 1px #2d304726,0 10px 14px -3px #2d304733,0 30px 36px -14px #2d304766}
 .tk-list{gap:30px 26px}
 #prev .tk{cursor:default;box-shadow:0 1px 1px #2d304733,0 10px 18px -8px #2d304759}
-.book{box-shadow:0 40px 80px -20px #000a}
+/* 影は左右のページに分ける。本全体に付けると、表紙が開く前から左に影が出る */
+.inside,.book::before{box-shadow:0 40px 80px -20px #000a}
+.book{position:relative}.book::before{content:"";position:absolute;inset:0 50% 0 0;z-index:-1}
+.opening::before{animation:shade .7s linear both}
+@keyframes shade{0%,45%{opacity:0}}
+@media(max-width:760px){.book{box-shadow:0 40px 80px -20px #000a}.inside{box-shadow:none}.book::before{display:none}}
 /* 見出し */
 .mast{position:relative;display:block;text-align:center}
 .mast-in{position:relative;max-width:1240px;margin:0 auto;padding:38px 24px 30px;display:flex;flex-direction:column;align-items:center;gap:12px}
