@@ -75,8 +75,8 @@ function watch(page, label) {
   page.on('console', m => {
     if (m.type() !== 'error' || page.offline) return;
     if (/fonts\.(googleapis|gstatic)\.com/.test(`${m.text()} ${m.location().url}`)) return;
-    // エミュレーターとの受信の接続は、まれに 400 で切れて SDK がつなぎ直す（画面には出ない）
-    if (/status of 400/.test(m.text()) && /:8080\/google\.firestore\.v1\.Firestore\/(Listen|Write)\/channel\?/.test(m.location().url)) return;
+    // エミュレーターの受信の接続（Listen）の 400 がまれに出た。原因は未確認
+    if (/status of 400/.test(m.text()) && /:8080\/google\.firestore\.v1\.Firestore\/Listen\/channel\?/.test(m.location().url)) return;
     errors.push(`${label}: ${m.text()} ${m.location().url ?? ''}`);
   });
   page.on('pageerror', e => errors.push(`${label}: pageerror ${e.message}`));
