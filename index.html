@@ -10,7 +10,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@400;700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=fbafb9c13a">
+<!-- 印は tools/stamp.mjs が書く -->
+<script type="importmap">{"imports": {"./app.js": "./app.js?v=fbafb9c13a", "./book.js": "./book.js?v=fbafb9c13a", "./config.js": "./config.js?v=fbafb9c13a", "./lib.js": "./lib.js?v=fbafb9c13a", "./photo.js": "./photo.js?v=fbafb9c13a", "./store.js": "./store.js?v=fbafb9c13a", "./ui.js": "./ui.js?v=fbafb9c13a", "./write.js": "./write.js?v=fbafb9c13a"}}</script>
 </head>
 <body>
 <header class="mast"><div class="mast-in">
@@ -74,6 +76,6 @@ if(!localStorage.getItem('yaritai.room')||!localStorage.getItem('yaritai.me'))do
   <div class="foot"><button type="button" class="btn quiet" data-close>やめる</button><button class="btn">変える</button></div>
 </form></dialog>
 <div class="toast" role="status"><span></span><button type="button" hidden>取り消す</button></div>
-<script type="module" src="app.js"></script>
+<script type="module" src="./app.js?v=fbafb9c13a"></script>
 </body>
 </html>

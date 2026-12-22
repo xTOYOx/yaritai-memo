@@ -100,3 +100,9 @@ test('scrimK: 白は暗く、黒は 0.3', () => {
   assert.equal(white, Math.round(white * 50) / 50);
   assert.equal(scrimK(fill(0)), 0.3);
 });
+
+test('index.html の印が、いまの部品と合っている（合わない時は node tools/stamp.mjs）', async () => {
+  const { stamped } = await import('../tools/stamp.mjs');
+  const { readFileSync } = await import('node:fs');
+  assert.equal(readFileSync('index.html', 'utf8'), stamped());
+});
