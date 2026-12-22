@@ -1,6 +1,7 @@
 // 半券を下へ引いてちぎると「やった！」へ移る
-import { $, state, toast } from './ui.js';
-import { openDone } from './write.js';
+import { today } from './lib.js';
+import * as store from './store.js';
+import { $, state, toast, act } from './ui.js';
 
 const HOLD = 300, BACK = 0.3; // 長押しの長さ（ms）、手前に起きた紙の見かけの長さ
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
@@ -113,7 +114,7 @@ function pull() {
 
 // 切れた紙は、縮んで見えていた分がぴんと伸びて元の大きさに戻り、裏表のある 1 枚の紙としてひらひら落ちる
 function flutter(t) {
-  const { card, stub, flap, box, tip, end, a, v } = t, r = card.getBoundingClientRect(), [W, H] = box[2];
+  const { card, stub, box, tip, end, a, v } = t, r = card.getBoundingClientRect(), [W, H] = box[2];
   const scrap = document.createElement('div'), front = stub.cloneNode(true);
   front.removeAttribute('style');
   scrap.className = `scrap${t.side ? '' : ' down'}`;
@@ -121,8 +122,6 @@ function flutter(t) {
   scrap.style.cssText = `${card.style.cssText};--p:${getComputedStyle(card).getPropertyValue('--p')};width:${W}px;height:${H}px`;
   scrap.innerHTML = '<div></div><div><i></i></div>';
   scrap.firstChild.append(front);
-  stub.style.clipPath = 'polygon(0 0)';
-  flap.style.display = 'none';
   if (calm.matches) return;
   document.body.append(scrap);
   // 折り返しは p - (折り目からの距離)×v。from は切れた瞬間の見かけの形、to は縮みもゆがみも無い折り返し（＝回した紙の裏）
@@ -150,11 +149,7 @@ function flutter(t) {
 
 async function restore(t) {
   const { card, stub, flap } = t;
-  t.scrap?.remove(); // 落ちている途中でも、券に戻す
-  if (card.classList.contains('tearing')) {
-    flap.style.display = '';
-    await slide(t, 0, 280);
-  }
+  if (card.classList.contains('tearing')) await slide(t, 0, 280);
   flap.remove();
   if (!card.classList.contains('tearing')) return; // もう描き直されている
   stub.style.clipPath = '';
@@ -175,8 +170,36 @@ function finish(cancelled) {
   const ticket = state.tickets.get(t.id);
   if (!ticket || ticket.doneOn) return restore(t); // 引いている間に、ほかの人が消した・移した
   flutter(t);
-  // 決めた時は、「やった！」に移った知らせが届いて描き直されるまで、ちぎれたままにしておく
-  openDone(ticket, done => { if (done) t.flap.remove(); else restore(t); });
+  send(t);
+  toast('「やった！」に移しました', () => { t.scrap?.remove(); act(store.setDone(t.id, '', '')); });
+  act(store.setDone(t.id, today(), ''));
+}
+
+// 残った券は「やった！」のタブへ飛んでいき、元の場所は抜け殻になる
+function send({ card, flap, side, x0, y0 }) {
+  flap.remove();
+  const r = card.getBoundingClientRect(), W = side ? x0 : r.width, H = side ? r.height : y0;
+  const rest = card.cloneNode(true), tab = $('[data-tab=done]'), to = tab.getBoundingClientRect();
+  $('.tear', rest).remove();
+  rest.className = 'tk torn rest';
+  rest.inert = true;
+  rest.style.cssText += `;left:${r.left}px;top:${r.top}px;width:${W}px;height:${H}px`;
+  // 書き込みの知らせより先に、同じ見た目の抜け殻にする（paint を参照）
+  card.className = 'tk gone';
+  card.dataset.why = '「やった！」に移りました';
+  card.html = null;
+  if (calm.matches) return;
+  document.body.append(rest);
+  const x = to.left + to.width / 2 - r.left - W / 2, y = to.top + to.height / 2 - r.top - H / 2;
+  rest.animate([
+    { transform: 'none', easing: 'ease-out' },
+    { transform: 'translate(0,-12px) rotate(-1.5deg) scale(1.02)', offset: 0.25, easing: 'cubic-bezier(.5,0,.8,.7)' },
+    { transform: `translate(${x * 0.8}px,${y * 0.8}px) rotate(-7deg) scale(.25)`, opacity: 1, offset: 0.88 },
+    { transform: `translate(${x}px,${y}px) rotate(-8deg) scale(.06)`, opacity: 0 },
+  ], 700).onfinish = () => {
+    rest.remove();
+    tab.animate([{ scale: 1 }, { scale: 1.14 }, { scale: 1 }], 260);
+  };
 }
 
 addEventListener('pointerdown', () => { blocked = false; }, true); // 新しく押した分は捨てない

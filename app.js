@@ -16,7 +16,7 @@ const face = t => `<div class="face ${t.photoId ? 'pic' : ''}">${bg(t)}<h2><butt
 <p class="info"><span class="cal ${t.date ? '' : 'no'}">${when(t.date) || 'いつか'}</span>${t.place ? `<span>${esc(t.place)}</span>` : ''}</p>
 <p class="who2"><span>${t.wants.map(esc).join('、') || 'まだいない'}</span>${t.comments.length ? `<span>ひとこと${t.comments.length}</span>` : ''}</p></div>
 <div class="band"><span>${esc(t.by)}からのおさそい</span></div>
-<div class="tear"${t.doneOn ? '' : ' title="下まで引いてちぎると「やった！」へ"'}><div class="cnt">${t.wants.length}<small>人</small></div>${wantBtn(t)}${copyBtn(t)}</div>`;
+${t.doneOn ? '' : `<div class="tear" title="下まで引いてちぎると「やった！」へ"><div class="cnt">${t.wants.length}<small>人</small></div>${wantBtn(t)}${copyBtn(t)}</div>`}`; // 済んだ券は、半券をちぎった後の姿
 
 function card(id) {
   let el = cards.get(id);
@@ -36,13 +36,13 @@ function paint(el) {
   if (!why && el.classList.contains('tearing')) return; // 半券を引いている間は触らない
   if (why) {
     // 中身は残して大きさを保つ
-    el.className = 'tk gone';
+    el.className = el.classList.contains('torn') ? 'tk torn gone' : 'tk gone';
     el.dataset.why = why;
     el.querySelectorAll('button').forEach(b => { b.disabled = true; });
     el.html = null; // 戻ってきた時に必ず描き直してボタンを生き返らせる
     return;
   }
-  el.className = 'tk';
+  el.className = t.doneOn ? 'tk torn' : 'tk';
   delete el.dataset.why;
   const style = paperStyle(t.color);
   if (el.paper !== style) el.style.cssText = el.paper = style;
@@ -91,9 +91,9 @@ function render() {
   let box = $('.tk-list', list);
   if (!box) {
     box = document.createElement('div');
-    box.className = 'tk-list';
     list.replaceChildren(box);
   }
+  box.className = state.tab === 'done' ? 'tk-list did' : 'tk-list';
   order.forEach((id, i) => {
     const el = card(id);
     if (box.children[i] !== el) box.insertBefore(el, box.children[i] ?? null); // 動かすと focus が外れるので必要な時だけ

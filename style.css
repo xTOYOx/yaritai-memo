@@ -442,6 +442,17 @@ body #write .big input{font:700 24px/1.4 var(--title)}
 @media(max-width:1003px){#write .err{height:48px}}
 /* ---- 半券をちぎる ---- */
 body{overflow-x:clip} /* めくれた半券で横に動かないように。切るのは画面の端だけ */
+/* 半券をちぎった後の券。「やった！」に並ぶ */
+.tk.torn{grid-template-columns:minmax(0,1fr) 38px}
+.tk.torn:not(.gone){box-shadow:none;filter:drop-shadow(0 1px 1px #2d304733) drop-shadow(0 9px 9px #2d304738);background:linear-gradient(var(--p) 0 0) 0 0/calc(100% - 37px) 100% no-repeat}
+.torn .band{mask:radial-gradient(circle at 100% 5px,transparent 2.6px,#000 3px) 0 0/100% 10px}
+.tk-list.did{grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr))}
+.rest{position:fixed;z-index:9;pointer-events:none}
+@media(max-width:600px){
+  .tk.torn{grid-template-columns:1fr}
+  .tk.torn:not(.gone){background-size:100% calc(100% - 31px)}
+  .torn .band{mask:radial-gradient(circle at 5px 100%,transparent 2.6px,#000 3px) 0 0/10px 100%}
+}
 .tk-list .tear{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .tk-list .tk:not(.gone) .tear:has(.want){cursor:grab}
 .tk-list .tk.tearing{z-index:3;translate:none!important;transition:none;box-shadow:none;filter:drop-shadow(0 7px 8px #2d304755);background:linear-gradient(var(--p) 0 0) 0 0/var(--tw) var(--th) no-repeat}

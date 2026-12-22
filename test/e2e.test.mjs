@@ -135,15 +135,15 @@ async function tear(page, id, far, sel = '.cnt') {
   await page.mouse.up();
 }
 // 落ちる紙：元の半券と同じ大きさで、伸びきった後は縮みもゆがみも無く、切り取る前の下の端より上へ出ない
-async function checkFall(page, id) {
-  const { size, m, up } = await page.evaluate(s => {
-    const e = document.querySelector('.scrap'), o = document.querySelector(s), r = o.getBoundingClientRect();
+const stubOf = (page, id) => page.$eval(`${card(id)} .tear`, e => { const r = e.getBoundingClientRect(); return { W: r.width, H: r.height, line: r.left - e.parentNode.getBoundingClientRect().left > 5 ? r.bottom : r.top }; });
+async function checkFall(page, was) {
+  const { size, m, up } = await page.evaluate(was => {
+    const e = document.querySelector('.scrap');
     const frames = e.getAnimations()[0].effect.getKeyframes().map(f => f.transform), W = e.offsetWidth, H = e.offsetHeight;
-    const side = r.left - o.parentNode.getBoundingClientRect().left > 5, line = side ? r.bottom : r.top;
     const top = t => { const M = new DOMMatrix(t); return Math.min(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => { const p = M.transformPoint(new DOMPoint(x * W / 2, y * H / 2)); return p.y / p.w + H / 2; })); };
-    return { size: [W - o.offsetWidth, H - o.offsetHeight], up: Math.max(...frames.map(t => line - top(t))),
+    return { size: [Math.round(W - was.W), Math.round(H - was.H)], up: Math.max(...frames.map(t => was.line - top(t))),
       m: frames.slice(20).map(t => /matrix\(([^)]*)/.exec(t)[1].split(',').map(Number)) };
-  }, `${card(id)} .tear`);
+  }, was);
   assert.deepEqual(size, [0, 0]);
   for (const [a, b, c, d] of m) assert.ok(Math.abs(Math.hypot(a, b) - 1) + Math.abs(Math.hypot(c, d) - 1) + Math.abs(a * c + b * d) < 0.001 && a * d - b * c > 0, `${[a, b, c, d]}`);
   assert.ok(up < 2, `切り取る前の下の端より ${up}px 上へ出た`);
@@ -394,13 +394,15 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     assert.equal(await a.$('#bk [data-done]'), null, '「やった！にする」は開いた画面に出さない');
     await closeBook(a);
     await tear(a, id, 360);
-    await has(a, '#done[open]');
-    await set(a, '#done [name=date]', '2026-12-20');
-    await a.type('#done [name=note]', 'グミは溶ける');
-    await a.click('#done .foot .btn:not(.quiet)');
+    await waitText(a, '.toast', '「やった！」に移しました');
+    await has(a, `${card(id)}.gone[data-why="「やった！」に移りました"]`);
+    assert.deepEqual(await a.$$eval('dialog[open]', x => x.length), 0);
     await has(b, `${card(id)}.gone[data-why="「やった！」に移りました"]`);
     await b.click('[data-tab=done]');
-    await waitText(b, `${card(id)} .stampd`, '済 12/20');
+    // 「やった！」には、右側をちぎった後の券が並ぶ
+    await has(b, `${card(id)}.torn .band`);
+    assert.equal(await b.$(`${card(id)} .tear`), null);
+    await room.patch(id, { doneNote: 'グミは溶ける' }); // 前に書いた感想は、いまも読める
     await openBook(b, id);
     await waitText(b, '#bk .review', 'グミは溶ける');
     await closeBook(b);
@@ -713,12 +715,11 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     const { page } = await user(t, 'ハル', room);
     const whole = () => until(page, () => !document.querySelector('.tearing'));
     const place = () => page.$eval(`${card('x')} .tear`, e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(); });
-    const first = await place();
+    const first = await place(), was = await stubOf(page, 'x');
     // 「やりたい！」のボタンの上から引いても、押したことにしない
     for (const [sel, far] of [['.cnt', 60], ['.want', 60], ['.copy', 60], ['.cnt', 200]]) { // 200 は線の途中まで
       await tear(page, 'x', far, sel);
       await whole();
-      assert.equal(await page.$eval('#done', e => e.open), false);
     }
     // 引いている途中は、右上からめくれて、左下はまだ付いている。紙の角はいつも指の所
     const grip = await (await has(page, `${card('x')} .tear .cnt`)).clickablePoint();
@@ -760,28 +761,30 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     await motion('no-preference'); // ふだんの試験は動きを省いている
     await page.mouse.move(grip.x + 60, grip.y + 350, { steps: 6 });
     await has(page, 'body > .scrap');
-    assert.ok(await page.$('#done[open]'), '紙が落ちきるのを待たずに窓が出る');
+    await has(page, 'body > .rest'); // 残った券が、タブへ飛ぶ
     assert.equal(await page.evaluate(() => document.documentElement.scrollHeight), tall);
-    await checkFall(page, 'x');
+    await checkFall(page, was);
+    await has(page, `${card('x')}.gone`); // 指を離す前でも、元の場所は抜け殻
     await page.mouse.up();
     await sleep(100);
-    assert.deepEqual(await page.$$eval('dialog[open]', a => a.map(e => e.id)), ['done']);
-    await page.click('#done [data-close]');
-    await page.waitForFunction(() => !document.querySelector('.scrap'), { timeout: 500 }); // やめたら、落ちている途中でも券に戻る
+    assert.equal(await page.$('dialog[open]'), null);
+    await page.click('.toast button'); // 取り消すと、落ちている途中でも元の券に戻る
+    await page.waitForFunction(() => !document.querySelector('.scrap'), { timeout: 500 });
+    await has(page, `${card('x')}:not(.gone) .want`);
+    await until(page, () => !document.querySelector('.rest'));
     await motion('reduce');
-    await whole();
-    assert.equal(await page.$('.flap, .scrap'), null);
+    assert.equal(await page.$('.flap, .tearing'), null);
     await tear(page, 'x', 360, '.want');
-    await has(page, '#done[open]');
+    await has(page, `${card('x')}.gone`);
     assert.equal(await page.evaluate(() => String(getSelection())), '', '引いた先の文字が選ばれた');
-    assert.ok(await page.$('.tearing'), 'ちぎれたまま窓が出る');
-    await room.patch('x', { place: '海' }); // 引いている間に届いた変更は、戻った時に出る
-    await page.click('#done [data-close]');
-    await whole();
+    await poll(async () => (await room.tickets())[0].doneOn, '移ったことが届く');
+    await page.click('.toast button');
+    await has(page, `${card('x')}:not(.gone) .want`);
+    await room.patch('x', { place: '海' });
     await waitText(page, `${card('x')} .info`, '海');
     await page.mouse.move(5, 5);
     await until(page, (s, w) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join() === w; }, `${card('x')} .tear`, first);
-    assert.deepEqual((await room.tickets()).map(k => [k.wants.join(), k.doneOn]), [['ユイ', ''], ['ユイ', '']]);
+    await poll(async () => (await room.tickets()).every(k => k.wants.join() === 'ユイ' && k.doneOn === ''), '元に戻る');
     assert.equal(await page.$eval('#detail', e => e.open), false);
     await sleep(450); // 引いた直後の click を捨てる間
     await tap(page, `${card('x')} .want`);
@@ -799,10 +802,10 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
       await page.mouse.down();
       await page.mouse.move(p.x, size.height - 4, { steps: 10 });
       await sleep(200);
-      const left = await page.$eval(`${card(id)} .tear`, e => [e.style.clipPath, innerHeight - e.getBoundingClientRect().bottom]);
+      await has(page, `${card(id)}.gone`); // 離す前に切れている
       await page.mouse.up();
-      assert.equal(left[0], 'polygon(0px 0px)', `${size.height} ${sel} 下の余り ${left[1]}`);
-      await has(page, '#done[open]');
+      await page.click('.toast button');
+      await has(page, `${card(id)}:not(.gone) .want`);
     }
   });
   test('27 どこをつかんでも、切れた紙は上へはみ出さない', async t => {
@@ -810,6 +813,7 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     await room.seed('x');
     const { page } = await user(t, 'ハル', room);
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+    const was = await stubOf(page, 'x');
     for (const [x, y, dx] of [[12, 12, 0], [70, 60, 0], [70, 200, 30], [100, 20, 0], [155, 100, 0], [155, 20, -60], [40, 40, 80], [150, 40, 80]]) {
       const r = await page.$eval(`${card('x')} .tear`, e => { const r = e.getBoundingClientRect(); return [r.x, r.y]; });
       await page.mouse.move(r[0] + x, r[1] + y);
@@ -818,10 +822,11 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
       await sleep(180);
       await page.mouse.move(r[0] + x + dx, r[1] + y + 380, { steps: 25 });
       await has(page, 'body > .scrap');
-      await checkFall(page, 'x').catch(e => { throw new Error(`つかんだ所 ${[x, y, dx]}: ${e.message}`); });
+      await checkFall(page, was).catch(e => { throw new Error(`つかんだ所 ${[x, y, dx]}: ${e.message}`); });
       await page.mouse.up();
-      await page.click('#done [data-close]');
-      await until(page, () => !document.querySelector('.tearing'));
+      await page.click('.toast button');
+      await has(page, `${card('x')}:not(.gone) .want`);
+      await until(page, () => !document.querySelector('.rest, .toast.on'));
     }
   });
   test('25 スマホ：長押ししてから引くとちぎれ、ふつうのスクロールではちぎれない', async t => {
@@ -851,11 +856,11 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     await sleep(450);
     const y = await page.evaluate(() => scrollY);
     await swipe(await at('a'), 230, true);
-    await has(page, '#done[open]');
-    assert.equal(await page.evaluate(() => scrollY), y, '引いている間に画面が動いた');
-    await page.click('#done .foot .btn:not(.quiet)');
     await has(page, `${card('a')}.gone[data-why="「やった！」に移りました"]`);
+    assert.equal(await page.evaluate(() => scrollY), y, '引いている間に画面が動いた');
     await poll(async () => (await room.tickets()).find(k => k.id === 'a').doneOn, '届く');
+    await page.tap('[data-tab=done]');
+    await has(page, `${card('a')}.torn`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), PHONE.width);
   });
 

@@ -1,5 +1,5 @@
-// 書く・編集の窓、やった！の窓、名前の窓
-import { PAPER, LIMIT, esc, paperStyle, when, today, dateParts, checkInput } from './lib.js';
+// 書く・編集の窓、名前の窓
+import { PAPER, LIMIT, esc, paperStyle, when, checkInput } from './lib.js';
 import * as store from './store.js';
 import { shrink } from './photo.js';
 import { $, state, toast, act, copyText } from './ui.js';
@@ -188,35 +188,6 @@ W.addEventListener('close', () => {
   if (!cur.saving) release(cur.pic);
 });
 
-/* ---- やった！ ---- */
-const D = $('#done'), done = $('form', D), derr = $('.err', D);
-let target, after, moved;
-// onClose には、「やった！」へ移したかどうかを渡す
-export function openDone(ticket, onClose) {
-  target = ticket.id;
-  after = onClose;
-  moved = false;
-  done.reset();
-  done.elements.date.value = today();
-  derr.textContent = '';
-  D.showModal();
-}
-done.addEventListener('submit', e => {
-  e.preventDefault();
-  if (!D.open) return;
-  const { date, note } = done.elements;
-  if (!dateParts(date.value)) {
-    derr.textContent = 'やった日を入れてください';
-    return date.focus();
-  }
-  moved = true;
-  act(store.setDone(target, date.value, note.value.trim()));
-  D.close();
-  $('#detail').close();
-  toast('「やった！」に移しました');
-});
-D.addEventListener('close', () => after?.(moved));
-
 /* ---- 名前 ---- */
 const N = $('#who'), who = $('form', N), nerr = $('.err', N), leave = $('#leave');
 export function openName() {
@@ -251,7 +222,7 @@ leave.addEventListener('click', async () => {
 });
 
 // 日本語変換を確定する Enter で送らない
-for (const el of [form, done, who]) {
+for (const el of [form, who]) {
   el.addEventListener('keydown', e => {
     if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.preventDefault();
   });

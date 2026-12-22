@@ -10,9 +10,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@400;700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=e90731d4b4">
+<link rel="stylesheet" href="style.css?v=227101ef0f">
 <!-- 印は tools/stamp.mjs が書く -->
-<script type="importmap">{"imports": {"./app.js": "./app.js?v=e90731d4b4", "./book.js": "./book.js?v=e90731d4b4", "./config.js": "./config.js?v=e90731d4b4", "./lib.js": "./lib.js?v=e90731d4b4", "./photo.js": "./photo.js?v=e90731d4b4", "./store.js": "./store.js?v=e90731d4b4", "./tear.js": "./tear.js?v=e90731d4b4", "./ui.js": "./ui.js?v=e90731d4b4", "./write.js": "./write.js?v=e90731d4b4"}}</script>
+<script type="importmap">{"imports": {"./app.js": "./app.js?v=227101ef0f", "./book.js": "./book.js?v=227101ef0f", "./config.js": "./config.js?v=227101ef0f", "./lib.js": "./lib.js?v=227101ef0f", "./photo.js": "./photo.js?v=227101ef0f", "./store.js": "./store.js?v=227101ef0f", "./tear.js": "./tear.js?v=227101ef0f", "./ui.js": "./ui.js?v=227101ef0f", "./write.js": "./write.js?v=227101ef0f"}}</script>
 </head>
 <body>
 <header class="mast"><div class="mast-in">
@@ -58,13 +58,6 @@
 <script>/* app.js を読むまで一覧が先に見えないように、初めての人には入口を出しておく */
 if(!localStorage.getItem('yaritai.room')||!localStorage.getItem('yaritai.me'))document.getElementById('gate').hidden=false</script>
 <dialog id="detail" aria-labelledby="dt"><div id="bk"></div></dialog>
-<dialog id="done" class="small" aria-labelledby="dnt"><form method="dialog" novalidate>
-  <div class="whead"><h2 id="dnt">やった！にする</h2></div>
-  <div class="scroll"><label>やった日<input name="date" type="date" required></label>
-    <label>感想（なくてもよい）<textarea name="note" maxlength="200" rows="3"></textarea></label>
-    <p class="err" role="alert"></p></div>
-  <div class="foot"><button type="button" class="btn quiet" data-close>やめる</button><button class="btn">やった！へ移す</button></div>
-</form></dialog>
 <dialog id="who" class="small" aria-labelledby="wht"><form method="dialog" novalidate>
   <div class="whead"><h2 id="wht">名前と招待</h2></div>
   <div class="scroll"><label>名前<input name="who" maxlength="12" autocomplete="off"></label>
@@ -76,6 +69,6 @@ if(!localStorage.getItem('yaritai.room')||!localStorage.getItem('yaritai.me'))do
   <div class="foot"><button type="button" class="btn quiet" data-close>やめる</button><button class="btn">変える</button></div>
 </form></dialog>
 <div class="toast" role="status"><span></span><button type="button" hidden>取り消す</button></div>
-<script type="module" src="./app.js?v=e90731d4b4"></script>
+<script type="module" src="./app.js?v=227101ef0f"></script>
 </body>
 </html>
