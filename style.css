@@ -417,3 +417,5 @@ body #write .big input{font:700 24px/1.4 var(--title)}
 @media(max-width:600px){.entry .err{height:48px}}
 /* 入口の券は押す物ではないので持ち上げない */
 .entry:hover{translate:none}
+/* 書く窓の誤りの文は、幅が狭いと 2 行になるので先に取る */
+@media(max-width:900px){#write .err{height:48px}}
