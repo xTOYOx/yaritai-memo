@@ -369,7 +369,9 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     const id = await room.seed('done', { title: '闇鍋' });
     const [a, b] = [(await user(t, 'ハル', room)).page, (await user(t, 'ミナト', room)).page];
     await openBook(a, id);
-    await a.click('#bk [data-done]');
+    assert.equal(await a.$('#bk [data-done]'), null, '「やった！にする」は開いた画面に出さない');
+    // いまは押す所が無いので、窓を直接開く
+    await a.evaluate(async id => { const { state } = await import('./ui.js'); (await import('./write.js')).openDone(state.tickets.get(id)); }, id);
     await set(a, '#done [name=date]', '2026-12-20');
     await a.type('#done [name=note]', 'グミは溶ける');
     await a.click('#done .foot .btn:not(.quiet)');

@@ -2,7 +2,7 @@
 import { esc, paperStyle, dateParts, LIMIT } from './lib.js';
 import * as store from './store.js';
 import { $, state, toast, act, wantBtn, copyBtn, fillPhotos } from './ui.js';
-import { openDone, openWrite } from './write.js';
+import { openWrite } from './write.js';
 
 const D = $('#detail'), bk = $('#bk');
 let cur = null;
@@ -19,7 +19,7 @@ const leaf = t => {
     ? `<button class="shot" data-fit aria-label="写真の全体を見る"><img data-photo="${esc(t.photoId)}" style="object-position:50% ${t.photoY}%" alt=""></button>`
     : '<div class="frm"></div>'}
 <div class="ttl"><h2 id="dt" class="${L}">${t.photoId ? esc(t.title) : tcy(t.title)}</h2><div class="orn"><i></i></div><p class="from">${esc(t.by)}からのおさそい</p></div>
-<p class="ops"><button data-done>${t.doneOn ? 'やりたいに戻す' : 'やった！にする'}</button><button data-edit>編集</button><button data-del>削除</button></p></section>
+<p class="ops">${t.doneOn ? '<button data-done>やりたいに戻す</button>' : ''}<button data-edit>編集</button><button data-del>削除</button></p></section>
 <div class="pg outer" aria-hidden="true"><div class="frm"></div><b>${esc(t.title)}</b><div class="orn"><i></i></div></div>`;
 };
 const hero = t => {
@@ -141,7 +141,6 @@ D.addEventListener('click', e => {
   else if ('edit' in k) openWrite(t);
   else if ('del' in k) del(t);
   else if ('done' in k) {
-    if (!t.doneOn) return openDone(t);
     D.close();
     toast('「やりたい」に戻しました');
     act(store.setDone(t.id, '', ''));
