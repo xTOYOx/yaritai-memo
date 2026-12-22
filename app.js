@@ -4,6 +4,7 @@ import * as store from './store.js';
 import { $, state, toast, bg, wantBtn, copyBtn, fillPhotos, toggleWant, copyTicket } from './ui.js';
 import { openBook, refreshBook } from './book.js';
 import { openWrite, openName } from './write.js';
+import './tear.js';
 
 /* ---- 一覧 ---- */
 const list = $('#list');
@@ -15,7 +16,7 @@ const face = t => `<div class="face ${t.photoId ? 'pic' : ''}">${bg(t)}<h2><butt
 <p class="info"><span class="cal ${t.date ? '' : 'no'}">${when(t.date) || 'いつか'}</span>${t.place ? `<span>${esc(t.place)}</span>` : ''}</p>
 <p class="who2"><span>${t.wants.map(esc).join('、') || 'まだいない'}</span>${t.comments.length ? `<span>ひとこと${t.comments.length}</span>` : ''}</p></div>
 <div class="band"><span>${esc(t.by)}からのおさそい</span></div>
-<div class="tear"><div class="cnt">${t.wants.length}<small>人</small></div>${wantBtn(t)}${copyBtn(t)}</div>`;
+<div class="tear"${t.doneOn ? '' : ' title="下へ引いてちぎると「やった！」へ"'}><div class="cnt">${t.wants.length}<small>人</small></div>${wantBtn(t)}${copyBtn(t)}</div>`;
 
 function card(id) {
   let el = cards.get(id);
@@ -32,6 +33,7 @@ function paint(el) {
   const why = !t ? '削除されました'
     : !!t.doneOn === (state.tab === 'done') ? ''
       : t.doneOn ? '「やった！」に移りました' : '「やりたい」に戻りました';
+  if (!why && el.classList.contains('tearing')) return; // 半券を引いている間は触らない
   if (why) {
     // 中身は残して大きさを保つ
     el.className = 'tk gone';

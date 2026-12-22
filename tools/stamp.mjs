@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const root = new URL('../', import.meta.url);
-const files = ['app.js', 'book.js', 'config.js', 'lib.js', 'photo.js', 'store.js', 'style.css', 'ui.js', 'write.js'];
+const files = ['app.js', 'book.js', 'config.js', 'lib.js', 'photo.js', 'store.js', 'style.css', 'tear.js', 'ui.js', 'write.js'];
 export function stamped() {
   const hash = createHash('sha256');
   for (const f of files) hash.update(readFileSync(new URL(f, root), 'utf8').replaceAll('\r\n', '\n'));

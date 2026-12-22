@@ -126,6 +126,14 @@ const fill = async (page, sel, v) => { await set(page, sel, ''); await page.type
 const tap = (page, sel) => page.locator(sel).click();
 const openBook = async (page, id) => { await tap(page, `${card(id)} .open`); await has(page, '#detail[open] .book'); };
 const closeBook = async page => { await page.click('#bk [data-close]'); await closed(page, '#detail'); };
+// 半券の「○人」の所をつかんで、下へ引いて離す
+async function tear(page, id, far, sel = '.cnt') {
+  const p = await (await has(page, `${card(id)} .tear ${sel}`)).clickablePoint();
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.move(p.x + 4, p.y + far, { steps: 8 });
+  await page.mouse.up();
+}
 const openWrite = async page => { await page.click('#add'); await has(page, '#write[open]'); };
 const openEdit = async page => { await page.click('#bk [data-edit]'); await has(page, '#write[open]'); };
 const save = async page => { await page.click('#save'); await closed(page, '#write'); };
@@ -370,8 +378,9 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     const [a, b] = [(await user(t, 'ハル', room)).page, (await user(t, 'ミナト', room)).page];
     await openBook(a, id);
     assert.equal(await a.$('#bk [data-done]'), null, '「やった！にする」は開いた画面に出さない');
-    // いまは押す所が無いので、窓を直接開く
-    await a.evaluate(async id => { const { state } = await import('./ui.js'); (await import('./write.js')).openDone(state.tickets.get(id)); }, id);
+    await closeBook(a);
+    await tear(a, id, 160);
+    await has(a, '#done[open]');
     await set(a, '#done [name=date]', '2026-12-20');
     await a.type('#done [name=note]', 'グミは溶ける');
     await a.click('#done .foot .btn:not(.quiet)');
@@ -682,6 +691,68 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
       return [...bad];
     });
     assert.deepEqual(front, []);
+  });
+
+  test('24 半券：途中で離す・やめると戻り、押しただけの時は今までどおり', async t => {
+    const room = await makeRoom();
+    for (const k of ['x', 'y']) await room.seed(k);
+    const { page } = await user(t, 'ハル', room);
+    const whole = () => until(page, () => !document.querySelector('.tearing'));
+    const place = () => page.$eval(`${card('x')} .tear`, e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(); });
+    const first = await place();
+    // 「やりたい！」のボタンの上から引いても、押したことにしない
+    for (const sel of ['.cnt', '.want', '.copy']) {
+      await tear(page, 'x', 60, sel);
+      await whole();
+      assert.equal(await page.$eval('#done', e => e.open), false);
+    }
+    await tear(page, 'x', 160, '.want');
+    await has(page, '#done[open]');
+    assert.ok(await page.$('.tearing'), 'ちぎれたまま窓が出る');
+    await room.patch('x', { place: '海' }); // 引いている間に届いた変更は、戻った時に出る
+    await page.click('#done [data-close]');
+    await whole();
+    await waitText(page, `${card('x')} .info`, '海');
+    await page.mouse.move(5, 5);
+    await until(page, (s, w) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join() === w; }, `${card('x')} .tear`, first);
+    assert.deepEqual((await room.tickets()).map(k => [k.wants.join(), k.doneOn]), [['ユイ', ''], ['ユイ', '']]);
+    assert.equal(await page.$eval('#detail', e => e.open), false);
+    await sleep(450); // 引いた直後の click を捨てる間
+    await tap(page, `${card('x')} .want`);
+    await has(page, `${card('x')} .want[aria-pressed="true"]`);
+  });
+  test('25 スマホ：長押ししてから引くとちぎれ、ふつうのスクロールではちぎれない', async t => {
+    const room = await makeRoom();
+    for (const k of ['a', 'b', 'c', 'd', 'e']) await room.seed(k);
+    const { page } = await user(t, 'ハル', room, { ...PHONE, isMobile: true, hasTouch: true });
+    const at = async id => (await has(page, `${card(id)} .tear .cnt`)).clickablePoint();
+    const swipe = async (p, dy, hold) => {
+      await page.touchscreen.touchStart(p.x, p.y);
+      if (hold) await sleep(hold);
+      for (let i = 1; i <= 8; i++) { await page.touchscreen.touchMove(p.x, p.y + dy * i / 8); await sleep(16); }
+      await page.touchscreen.touchEnd();
+    };
+    await swipe(await at('a'), -200, 0);
+    await until(page, () => scrollY > 50);
+    assert.equal(await page.$('.tearing'), null);
+    await page.evaluate(() => scrollTo(0, 0));
+    await sleep(300);
+    // 長押しだけして離すと、やり方を知らせる
+    const p = await at('a');
+    await page.touchscreen.touchStart(p.x, p.y);
+    await sleep(450);
+    await page.touchscreen.touchEnd();
+    await waitText(page, '.toast', '下へ引くと');
+    await until(page, () => !document.querySelector('.tearing'));
+    await sleep(450);
+    const y = await page.evaluate(() => scrollY);
+    await swipe(await at('a'), 170, 450);
+    await has(page, '#done[open]');
+    assert.equal(await page.evaluate(() => scrollY), y, '引いている間に画面が動いた');
+    await page.click('#done .foot .btn:not(.quiet)');
+    await has(page, `${card('a')}.gone[data-why="「やった！」に移りました"]`);
+    await poll(async () => (await room.tickets()).find(k => k.id === 'a').doneOn, '届く');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), PHONE.width);
   });
 
   test('13 コピーした文が設計書の形', async t => {

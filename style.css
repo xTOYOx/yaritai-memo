@@ -440,3 +440,18 @@ body #write .big input{font:700 24px/1.4 var(--title)}
 .tear2 .stampd{min-height:50px}
 /* 書く窓の誤りの文は、窓が全幅に満たないと 2 行になるので先に取る */
 @media(max-width:1003px){#write .err{height:48px}}
+/* ---- 半券をちぎる ---- */
+.app{overflow-x:clip} /* 傾いた半券で横に動かないように */
+.tk-list .tear{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tk-list .tk:not(.gone) .tear:has(.want){cursor:grab}
+.tk-list .tk.tearing{z-index:3;translate:none!important;box-shadow:none;filter:drop-shadow(0 7px 8px #2d304755);background:linear-gradient(var(--p) 0 0) 0 0/var(--tw) var(--th) no-repeat}
+.tearing .tear,.tearing .tear *{cursor:grabbing!important}
+.tearing .tear{background:var(--p);transform-origin:0 100%;transition:transform .08s}
+.tearing .tear.back{transition:transform .25s cubic-bezier(.3,1.5,.5,1)}
+/* 切り取り線の穴を、両方の紙のふちに残す */
+.tearing .tear::before{display:none}
+.tearing .tear{mask:radial-gradient(circle at 0 5px,transparent 2.6px,#000 3px) 0 0/100% 10px}
+.tearing .band{mask:radial-gradient(circle at 100% 5px,transparent 2.6px,#000 3px) 0 0/100% 10px}
+.tearing.down .tear{transform-origin:0 0;mask:radial-gradient(circle at 5px 0,transparent 2.6px,#000 3px) 0 0/10px 100%}
+.tearing.down .band{mask:radial-gradient(circle at 5px 100%,transparent 2.6px,#000 3px) 0 0/10px 100%}
+@media(prefers-reduced-motion:reduce){.tearing .tear,.tearing .tear.back{transition:none}}

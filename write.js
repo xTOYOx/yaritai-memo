@@ -190,9 +190,12 @@ W.addEventListener('close', () => {
 
 /* ---- やった！ ---- */
 const D = $('#done'), done = $('form', D), derr = $('.err', D);
-let target;
-export function openDone(ticket) {
+let target, after, moved;
+// onClose には、「やった！」へ移したかどうかを渡す
+export function openDone(ticket, onClose) {
   target = ticket.id;
+  after = onClose;
+  moved = false;
   done.reset();
   done.elements.date.value = today();
   derr.textContent = '';
@@ -206,11 +209,13 @@ done.addEventListener('submit', e => {
     derr.textContent = 'やった日を入れてください';
     return date.focus();
   }
+  moved = true;
   act(store.setDone(target, date.value, note.value.trim()));
   D.close();
   $('#detail').close();
   toast('「やった！」に移しました');
 });
+D.addEventListener('close', () => after?.(moved));
 
 /* ---- 名前 ---- */
 const N = $('#who'), who = $('form', N), nerr = $('.err', N), leave = $('#leave');
