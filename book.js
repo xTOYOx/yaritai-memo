@@ -6,6 +6,7 @@ import { openDone, openWrite } from './write.js';
 
 const D = $('#detail'), bk = $('#bk');
 let cur = null;
+const touch = matchMedia('(pointer:coarse)').matches; // スマホは Shift が押しにくいので Enter を改行にする
 const removing = new Set(); // 自分で消している券。「削除されました」を出さない
 
 // 1〜2桁の数字は縦中横。esc の後だと &#39; の 39 まで割れるので、先に分ける
@@ -89,7 +90,7 @@ export function openBook(id) {
 <div class="hero"></div><div class="rule"></div>
 <p class="sec">やりたい！<i></i></p><p class="cast"></p>
 <p class="sec">ひとこと</p>
-<form class="say"><input name="say" maxlength="${LIMIT.comment}" aria-label="ひとことを書く" placeholder="ひとことを書く" autocomplete="off"><button class="mini">送る</button></form>
+<form class="say"><textarea name="say" rows="1" maxlength="${LIMIT.comment}" aria-label="ひとことを書く" placeholder="ひとことを書く" autocomplete="off" enterkeyhint="${touch ? 'enter' : 'send'}"></textarea><button class="mini">送る</button></form>
 <div class="cms"></div>
 </div><p class="ops"><button data-done></button><button data-edit>編集</button><button data-del>削除</button></p>
 <div class="tear2"><span></span>${copyBtn(t)}<button class="want" data-close>閉じる</button></div></section></div>`;
@@ -142,14 +143,21 @@ D.addEventListener('click', e => {
 });
 // 変換を確定する Enter で送らない（Safari は isComposing が立たない）
 D.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && e.target.name === 'say' && (e.isComposing || e.keyCode === 229)) e.preventDefault();
+  if (e.key !== 'Enter' || e.target.name !== 'say') return;
+  if (e.isComposing || e.keyCode === 229) return e.preventDefault();
+  if (touch || e.shiftKey) return; // 改行
+  e.preventDefault();
+  e.target.form.requestSubmit();
 });
+const grow = el => { el.style.height = ''; el.style.height = `${el.scrollHeight}px`; };
+D.addEventListener('input', e => { if (e.target.name === 'say') grow(e.target); });
 D.addEventListener('submit', e => {
   e.preventDefault();
-  const input = e.target.elements.say, text = input.value.trim(), t = state.tickets.get(cur);
+  const input = e.target.elements.say, text = input.value.trim().replace(/\n{3,}/g, '\n\n'), t = state.tickets.get(cur);
   if (!text || !t) return;
   if (t.comments.length >= LIMIT.comments) return toast(`ひとことは${LIMIT.comments}件までです`);
   input.value = '';
+  grow(input);
   input.focus({ preventScroll: true });
   $('.cms', bk).scrollTop = 0; // 新しい順なので、送った物は先頭
   act(store.addComment(cur, { id: store.newId(), by: state.me, text, at: Date.now() }));

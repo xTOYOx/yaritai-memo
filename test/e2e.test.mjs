@@ -577,6 +577,50 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     assert.equal(page.url(), APP);
   });
 
+  test('20 ひとことは改行でき、長い文で欄が伸び、送ると戻る', async t => {
+    const room = await makeRoom();
+    await room.seed('x');
+    const { page } = await user(t, 'ハル', room);
+    await openBook(page, 'x');
+    const h = () => page.$eval('#bk [name=say]', e => e.offsetHeight);
+    const still = () => page.evaluate(() => ['#detail', '#bk .hero', '#bk .mini', '#bk .ops', '#bk .tear2']
+      .map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(); }).join('|'));
+    const one = await h(), place = await still();
+    await page.type('#bk [name=say]', '一行目');
+    await page.keyboard.down('Shift');
+    await page.keyboard.press('Enter');
+    await page.keyboard.up('Shift');
+    await page.type('#bk [name=say]', '二行目');
+    const two = await h();
+    assert.ok(two > one, `伸びない ${one}→${two}`);
+    assert.deepEqual((await room.tickets())[0].comments, [], 'Shift+Enter で送られた');
+    await page.keyboard.press('Enter');
+    await waitText(page, '#bk .cms p span', '一行目');
+    assert.equal(await h(), one, '送った後に戻らない');
+    await poll(async () => (await room.tickets())[0].comments[0]?.text === '一行目\n二行目', '改行のまま届く');
+    const lines = await page.$eval('#bk .cms p span', e => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)));
+    assert.equal(lines, 2, '改行して見える');
+    // 改行を打たなくても、1 列に入りきらなければ折り返して伸びる。上限の後は中で動く
+    await page.type('#bk [name=say]', 'あ'.repeat(40));
+    assert.ok(await h() > one);
+    await page.type('#bk [name=say]', 'い'.repeat(100));
+    const top = await h();
+    await set(page, '#bk [name=say]', '\n'.repeat(30));
+    assert.ok(await h() <= 130 && top <= 130, `伸びすぎ ${top}`);
+    assert.equal(await still(), place, 'ほかの部品が動いた');
+  });
+  test('21 スマホの Enter は改行、「送る」で送る', async t => {
+    const room = await makeRoom();
+    await room.seed('x');
+    const { page } = await user(t, 'ハル', room, { ...PHONE, isMobile: true, hasTouch: true });
+    await openBook(page, 'x');
+    await comment(page, '上');
+    await page.type('#bk [name=say]', '下');
+    assert.equal(await page.$eval('#bk [name=say]', e => e.value), '上\n下');
+    await page.click('#bk .mini');
+    await poll(async () => (await room.tickets())[0].comments[0]?.text === '上\n下', '届く');
+  });
+
   test('13 コピーした文が設計書の形', async t => {
     const room = await makeRoom();
     const full = await room.seed('full', {
@@ -659,7 +703,7 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
       const page = (await user(t, 'ハル', room, size)).page;
       await openBook(page, id);
       // スマホはチラシ全体が流れるので、ひとことの一覧と中のページの高さは増えてよい
-      const parts = ['#detail', '.book', '.leaf', '#bk .hero', '#bk .rule', '#bk .cast', '#bk .say', '#bk .say input',
+      const parts = ['#detail', '.book', '.leaf', '#bk .hero', '#bk .rule', '#bk .cast', '#bk .say', '#bk .say textarea',
         '.ops', '.ops button', '.tear2', '.tear2 button', ...(size === PC ? ['.inside', '#bk .body', '#bk .cms'] : [])];
       const measure = async () => {
         await page.$eval('.book', e => { e.scrollTop = 0; });
