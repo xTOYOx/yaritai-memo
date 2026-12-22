@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>番号を出す｜やりたいことメモ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html{scrollbar-width:none}html::-webkit-scrollbar{display:none}
+body{margin:0;padding:48px 20px;background:#2d3047;color:#efcf80;font:16px/1.7 "Kaisei Decol",serif}
+main{max-width:520px;margin:0 auto}
+h1{font-size:26px;margin:0 0 20px}
+input,button{font:inherit;border:2px solid #efcf80;border-radius:4px;padding:10px 14px}
+input{display:block;width:100%;margin:4px 0 12px;background:#fff;color:#2d3047}
+button{background:#efcf80;color:#2d3047;font-weight:700;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+/* 文が出ても下が動かないように場所を先に取る */
+#msg{min-height:3.4em;margin:8px 0}
+#out{display:block;min-height:5.1em;margin:0 0 12px;padding:8px 10px;border:1px dashed #efcf80;font:14px/1.7 ui-monospace,monospace;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>番号を出す</h1>
+<p>入れた合言葉はどこにも送りません。</p>
+<form id="f">
+  <label>合言葉<input id="pass" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus></label>
+  <button id="go" disabled>番号を出す</button>
+</form>
+<p id="msg" role="status"></p>
+<output id="out" for="pass"></output>
+<button id="copy" type="button" disabled>コピー</button>
+</main>
+<script type="module">
+import { roomId } from '../lib.js';
+const [f, pass, go, msg, out, copy] = ['f', 'pass', 'go', 'msg', 'out', 'copy'].map(id => document.getElementById(id));
+const clear = () => { out.textContent = msg.textContent = ''; copy.disabled = true; };
+// 読み込み前に押すと合言葉が URL に載って送られるので、ここで押せるようにする
+go.disabled = false;
+pass.oninput = clear;
+f.onsubmit = async e => {
+  e.preventDefault();
+  clear();
+  go.disabled = pass.readOnly = true;
+  msg.textContent = '計算しています…';
+  try {
+    out.textContent = await roomId(pass.value);
+    msg.textContent = '';
+    copy.disabled = false;
+  } catch (err) {
+    msg.textContent = err instanceof RangeError ? '12 文字以上にしてください（単語 4 つなど）' : '番号を出せませんでした';
+  }
+  go.disabled = pass.readOnly = false;
+};
+copy.onclick = async () => {
+  try { await navigator.clipboard.writeText(out.textContent); msg.textContent = 'コピーしました'; }
+  catch { msg.textContent = 'コピーできませんでした。番号を選んでコピーしてください'; }
+};
+</script>
+</body>
+</html>
