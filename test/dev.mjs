@@ -3,6 +3,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { connect } from 'node:net';
 import { resolve } from 'node:path';
 import { serve } from './serve.mjs';
+import { put } from './rest.mjs';
 import { roomId } from '../lib.js';
 
 const PASS = 'demo-passphrase-01';
@@ -35,21 +36,6 @@ await new Promise((ready, fail) => {
   for (const out of [emu.stdout, emu.stderr]) out.on('data', d => { log += d; if (log.includes('All emulators ready')) ready(); });
   emu.on('exit', () => fail(new Error(log)));
 });
-
-const BASE = 'http://127.0.0.1:8080/v1/projects/demo-yaritai/databases/(default)/documents';
-const value = v => Array.isArray(v) ? { arrayValue: { values: v.map(value) } }
-  : v instanceof Date ? { timestampValue: v.toISOString() }
-    : typeof v === 'number' ? { integerValue: String(v) }
-      : typeof v === 'object' ? { mapValue: { fields: fields(v) } } : { stringValue: v };
-const fields = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, value(v)]));
-// Bearer owner は規則を通らずに書ける（エミュレーターだけ）
-async function put(path, data) {
-  const res = await fetch(`${BASE}/${path}`, {
-    method: 'PATCH', headers: { authorization: 'Bearer owner', 'content-type': 'application/json' },
-    body: JSON.stringify({ fields: fields(data) }),
-  });
-  if (!res.ok) throw new Error(await res.text());
-}
 
 const room = await roomId(PASS);
 await put(`rooms/${room}`, {});

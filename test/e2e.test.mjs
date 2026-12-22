@@ -1,0 +1,631 @@
+// 2 人で同時に使う通しの試験。npm run test:e2e（エミュレーター 8080 が要る）
+import { describe, test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
+import puppeteer from 'puppeteer-core';
+import { serve } from './serve.mjs';
+import { put, rest } from './rest.mjs';
+import { roomId } from '../lib.js';
+
+const ORIGIN = 'http://127.0.0.1:5180';
+const APP = `${ORIGIN}/?emu`;
+const PC = { width: 1280, height: 860 }, PHONE = { width: 390, height: 844 };
+const errors = []; // 16 で 0 件を確かめる
+let server, browser;
+
+before(async () => {
+  server = await serve();
+  browser = await puppeteer.launch({
+    executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    args: ['--mute-audio'],
+    // 付いたままだと、見えるスクロールバーを調べる試験が必ず通ってしまう
+    ignoreDefaultArgs: ['--hide-scrollbars'],
+  });
+  const probe = await browser.newPage();
+  await probe.setContent('<div style="width:100px;height:100px;overflow-y:scroll"></div>');
+  assert.ok(await probe.$eval('div', e => e.offsetWidth - e.clientWidth) > 0, 'この Chrome ではスクロールバーの幅を測れない');
+  await probe.close();
+});
+after(async () => {
+  await browser?.close();
+  server?.closeAllConnections();
+  server?.close();
+});
+
+/* ---- 置き場所（REST で直接見る・書く） ---- */
+const plain = v => 'mapValue' in v ? decode(v.mapValue.fields)
+  : 'arrayValue' in v ? (v.arrayValue.values ?? []).map(plain)
+    : 'integerValue' in v ? Number(v.integerValue) : Object.values(v)[0];
+const decode = (f = {}) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, plain(v)]));
+
+async function makeRoom(id = randomBytes(32).toString('hex')) {
+  await put(`rooms/${id}`, {});
+  const list = async name => ((await rest('GET', `rooms/${id}/${name}?pageSize=100`)).documents ?? [])
+    .map(d => ({ id: d.name.split('/').at(-1), ...decode(d.fields) }));
+  let n = 0;
+  return {
+    id,
+    tickets: () => list('tickets'),
+    photos: () => list('photos'),
+    // 規則は更新のたびに券全体を調べるので、全項目を正しい型で入れる。後に足した券ほど古い
+    async seed(key, over = {}) {
+      await put(`rooms/${id}/tickets/${key}`, {
+        title: key, date: '', place: '', link: '', color: 'sky', by: 'ユイ', wants: ['ユイ'], comments: [],
+        createdAt: new Date(Date.now() - 60000 * ++n), photoId: '', photoY: 50, photoK: 0, doneOn: '', doneNote: '', ...over,
+      });
+      return key;
+    },
+    patch: (key, data) => put(`rooms/${id}/tickets/${key}?${Object.keys(data).map(k => `updateMask.fieldPaths=${k}`).join('&')}`, data),
+  };
+}
+// Node 側の条件待ち（固定の時間は待たない）
+async function poll(check, what, ms = 15000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const got = await check();
+    if (got) return got;
+    if (Date.now() > end) assert.fail(`時間切れ：${what}`);
+    await sleep(100);
+  }
+}
+
+/* ---- 利用者 ---- */
+function watch(page, label) {
+  page.on('console', m => {
+    if (m.type() !== 'error' || page.offline) return;
+    if (/fonts\.(googleapis|gstatic)\.com/.test(`${m.text()} ${m.location().url}`)) return;
+    // エミュレーターとの受信の接続は、まれに 400 で切れて SDK がつなぎ直す（画面には出ない）
+    if (/status of 400/.test(m.text()) && /:8080\/google\.firestore\.v1\.Firestore\/(Listen|Write)\/channel\?/.test(m.location().url)) return;
+    errors.push(`${label}: ${m.text()} ${m.location().url ?? ''}`);
+  });
+  page.on('pageerror', e => errors.push(`${label}: pageerror ${e.message}`));
+  page.on('dialog', d => { errors.push(`${label}: alert が出た ${d.message()}`); d.dismiss(); });
+}
+async function openPage(context, label, size) {
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  watch(page, label);
+  await page.setViewport(size);
+  // 開く動きの途中で測らないように
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  return page;
+}
+// t の終わりに context を閉じる。room を渡すと合言葉の入力を飛ばす
+async function user(t, name, room, size = PC) {
+  const context = await browser.createBrowserContext();
+  t.after(() => context.close());
+  const enter = async () => {
+    const page = await openPage(context, `${t.name} / ${name}`, size);
+    if (room) {
+      await page.evaluateOnNewDocument((origin, r, me) => {
+        if (location.origin !== origin) return;
+        localStorage.setItem('yaritai.room', r);
+        localStorage.setItem('yaritai.me', me);
+      }, ORIGIN, room.id, name);
+    }
+    await page.goto(APP);
+    if (room) await loaded(page);
+    return page;
+  };
+  return { context, enter, page: await enter() };
+}
+const until = (page, fn, ...args) => page.waitForFunction(fn, {}, ...args);
+// サーバーの中身が届くまで（手元の控えだけの表示で始めない）
+const loaded = page => until(page, () => /枚のおさそい/.test(document.querySelector('#lead').textContent));
+const text = (page, sel) => page.$eval(sel, e => e.textContent);
+const waitText = (page, sel, want) => until(page, (s, w) => document.querySelector(s)?.textContent.includes(w), sel, want);
+const has = (page, sel) => page.waitForSelector(sel);
+const gone = (page, sel) => until(page, s => !document.querySelector(s), sel);
+const closed = (page, sel) => until(page, s => !document.querySelector(s).open, sel);
+const card = id => `.tk-list > .tk[data-id="${id}"]`;
+const ids = page => page.$$eval('.tk-list > .tk', a => a.map(e => e.dataset.id));
+const set = (page, sel, v) => page.$eval(sel, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+const fill = async (page, sel, v) => { await set(page, sel, ''); await page.type(sel, v); };
+// 券の中身は、ほかの人の書き込みが届くと作り直される。押す瞬間に差し替わっても取り直す
+const tap = (page, sel) => page.locator(sel).click();
+const openBook = async (page, id) => { await tap(page, `${card(id)} .open`); await has(page, '#detail[open] .book'); };
+const closeBook = async page => { await page.click('#bk [data-close]'); await closed(page, '#detail'); };
+const openWrite = async page => { await page.click('#add'); await has(page, '#write[open]'); };
+const openEdit = async page => { await page.click('#bk [data-edit]'); await has(page, '#write[open]'); };
+const save = async page => { await page.click('#save'); await closed(page, '#write'); };
+const comment = async (page, v) => { await page.type('#bk [name=say]', v); await page.keyboard.press('Enter'); };
+const sent = page => until(page, async () => [...(await import('./ui.js')).state.tickets.values()].every(t => !t.pending));
+// canvas で作った雑音の絵（ベタ塗りだと縮める繰り返しを通らない）を file 入力に渡す
+async function choosePhoto(page) {
+  await page.$eval('#write [name=pic]', async input => {
+    const c = Object.assign(document.createElement('canvas'), { width: 3000, height: 2000 });
+    const g = c.getContext('2d'), d = g.createImageData(3000, 2000), px = new Uint32Array(d.data.buffer);
+    for (let i = 0, x = 1; i < px.length; i++) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; px[i] = x | 0xff000000; }
+    g.putImageData(d, 0, 0);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.95));
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], 'big.jpg', { type: 'image/jpeg' }));
+    input.files = dt.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await until(page, () => document.querySelector('#prev img') && !document.querySelector('#save').disabled);
+}
+const shown = (page, sel) => until(page, s => document.querySelector(s)?.naturalWidth > 0, sel);
+
+/* ---- 大きさと位置 ---- */
+const settle = async page => {
+  await page.mouse.move(1, 1); // 券の上だと浮いて位置が変わる
+  await page.evaluate(async () => { await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); });
+};
+// scroller の中で流れる物は、流れた分を戻して比べる
+const rects = async (page, selectors, scroller) => {
+  await settle(page);
+  return page.evaluate((selectors, scroller) => {
+    const box = scroller && document.querySelector(scroller);
+    return Object.fromEntries(selectors.flatMap(sel => [...document.querySelectorAll(sel)].map((e, i) => {
+      const r = e.getBoundingClientRect(), y = box && box !== e && box.contains(e) ? r.y + box.scrollTop : r.y;
+      return [`${sel} #${i}`, [r.x, y, r.width, r.height].map(Math.round).join(' ')];
+    })));
+  }, selectors, scroller);
+};
+// 横にはみ出さない・見えるスクロールバーが無い。あふれている枠の名前を返す（空振りの確認用）
+async function noBars(page, root = 'body') {
+  const r = await page.evaluate(root => {
+    const doc = document.documentElement, bad = [], full = [];
+    if (doc.scrollWidth !== innerWidth) bad.push(`ページの横幅 ${doc.scrollWidth} ≠ ${innerWidth}`);
+    if (doc.clientWidth !== innerWidth) bad.push('ページにスクロールバー');
+    const top = document.querySelector(root);
+    for (const e of [top, ...top.querySelectorAll('*')]) {
+      const s = getComputedStyle(e), name = e.id ? `#${e.id}` : `${e.tagName.toLowerCase()}.${e.className}`;
+      if (!e.clientWidth || ![s.overflowX, s.overflowY].some(v => v === 'auto' || v === 'scroll')) continue;
+      const x = e.offsetWidth - e.clientWidth - parseFloat(s.borderLeftWidth) - parseFloat(s.borderRightWidth);
+      const y = e.offsetHeight - e.clientHeight - parseFloat(s.borderTopWidth) - parseFloat(s.borderBottomWidth);
+      if (x >= 1 || y >= 1) bad.push(`${name} にスクロールバー`);
+      if (e.scrollWidth > e.clientWidth) bad.push(`${name} が横にはみ出す`);
+      if (e.scrollHeight > e.clientHeight) full.push(name);
+    }
+    return { bad, full };
+  }, root);
+  assert.deepEqual(r.bad, []);
+  return r.full;
+}
+
+describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
+  test('1 合言葉：違うと入れず、正しいと入れて、読み直すと素通り', async t => {
+    const pass = `とおしの試験 ${randomBytes(8).toString('hex')}`;
+    const room = await makeRoom(await roomId(pass));
+    await room.seed('seed');
+    const { page } = await user(t, 'ハル');
+    await has(page, '#gate:not([hidden]) .copy:not(:disabled)');
+    await page.type('#gate [name=pass]', 'ちがう合言葉ちがう合言葉');
+    await page.type('#gate [name=who]', 'ハル');
+    await page.click('#gate .copy');
+    await waitText(page, '#gerr', '合言葉が違うようです');
+    assert.equal(await page.$eval('#gate', e => e.hidden), false);
+    assert.deepEqual(await ids(page), []);
+    await fill(page, '#gate [name=pass]', pass);
+    await page.click('#gate .copy');
+    await has(page, '#gate[hidden]');
+    await has(page, card('seed'));
+    const noSecret = async () => {
+      const store = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie]));
+      assert.ok(!store.includes(pass) && !store.includes('ちがう合言葉'), `端末に合言葉が残る ${store}`);
+      assert.ok(!store.includes(encodeURIComponent(pass)));
+      assert.equal(page.url(), APP);
+    };
+    await noSecret();
+    await page.reload();
+    await loaded(page);
+    await has(page, card('seed'));
+    assert.equal(await page.$eval('#gate', e => e.hidden), true);
+    await noSecret();
+  });
+
+  test('2 A が書くと B の末尾に足され、A では先頭', async t => {
+    const room = await makeRoom();
+    await room.seed('few', { wants: ['ユイ'] });
+    await room.seed('many', { wants: ['ユイ', 'ソラ', 'ミナト'] });
+    const [a, b] = [(await user(t, 'ハル', room)).page, (await user(t, 'ミナト', room)).page];
+    assert.deepEqual(await ids(b), ['many', 'few']);
+    await openWrite(a);
+    await a.type('#write [name=title]', '朝の市場に行く');
+    await save(a);
+    await until(b, () => document.querySelectorAll('.tk-list > .tk').length === 3);
+    const id = (await poll(async () => (await room.tickets()).find(x => x.title === '朝の市場に行く'), '書いた券が届く')).id;
+    assert.deepEqual(await ids(b), ['many', 'few', id]);
+    assert.equal(await text(b, `${card(id)} h2`), '朝の市場に行く');
+    assert.deepEqual(await ids(a), [id, 'few', 'many']); // 新しい順
+  });
+
+  test('3 同時の「やりたい！」が 2 人とも残り、連打しても合う', async t => {
+    const room = await makeRoom();
+    const id = await room.seed('same');
+    const [a, b] = [(await user(t, 'ハル', room)).page, (await user(t, 'ミナト', room)).page];
+    const want = `${card(id)} [data-want]`;
+    // 画面 2 つと置き場所がそろうのを待つ
+    const agree = async names => {
+      for (const page of [a, b]) {
+        await until(page, (s, w, c) => document.querySelector(`${s} .who2 span`).textContent.split('、').sort().join() === w
+          && parseInt(document.querySelector(`${s} .cnt`).textContent, 10) === c, card(id), [...names].sort().join(), names.length);
+      }
+      await poll(async () => [...(await room.tickets())[0].wants].sort().join() === [...names].sort().join(), `置き場所が ${names}`);
+      for (const [page, me] of [[a, 'ハル'], [b, 'ミナト']]) {
+        await has(page, `${want}[aria-pressed="${names.includes(me)}"]`);
+      }
+    };
+    await Promise.all([a, b].map(p => p.$eval(want, e => e.click())));
+    await agree(['ユイ', 'ハル', 'ミナト']);
+    // 同じ場所を本物のマウスで押す（券は描き直されるので、要素でなく座標で）
+    const clicker = async page => {
+      const box = await (await page.$(want)).boundingBox();
+      return () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    const [pa, pb] = [await clicker(a), await clicker(b)];
+    // 画面が追いつく前の超高速の連打：外れか付きかは問わず、3 か所が同じで重複が無いこと
+    await Promise.all([[pa, 5], [pb, 4]].map(async ([press, times]) => { for (let i = 0; i < times; i++) await press(); }));
+    // 1 台の書き込みは順に届くので、後から足した 1 件の返事が来れば、連打の分も届き終えている
+    await Promise.all([a, b].map(page => page.evaluate(async id => {
+      const store = await import('./store.js');
+      await store.addComment(id, { id: store.newId(), by: 'x', text: 'x', at: 0 });
+    }, id)));
+    const now = (await room.tickets())[0].wants;
+    assert.equal(new Set(now).size, now.length, `重複 ${now}`);
+    assert.ok(now.includes('ユイ'));
+    await agree(now);
+    // 表示が替わるのを見て次を押す：押した回数どおりになる
+    const toggle = async (page, press, times) => {
+      for (let i = 0; i < times; i++) {
+        const was = await page.$eval(want, e => e.getAttribute('aria-pressed'));
+        await press();
+        await has(page, `${want}[aria-pressed="${was !== 'true'}"]`);
+      }
+    };
+    await Promise.all([toggle(a, pa, 5), toggle(b, pb, 4)]);
+    const flip = (list, name) => list.includes(name) ? list.filter(x => x !== name) : [...list, name];
+    await agree(flip(now, 'ハル'));
+  });
+
+  test('4 A の書きかけのひとことは、B の書き込みで消えない', async t => {
+    const room = await makeRoom();
+    const id = await room.seed('talk', { title: '鍋の会' });
+    const [a, b] = [(await user(t, 'ハル', room)).page, (await user(t, 'ミナト', room)).page];
+    await openBook(a, id);
+    await a.type('#bk [name=say]', '書きかけの');
+    const kept = async what => {
+      assert.deepEqual(await a.evaluate(() => [document.activeElement.name, document.querySelector('#bk [name=say]').value]),
+        ['say', '書きかけの'], `${what}の後`);
+    };
+    await openBook(b, id);
+    await comment(b, 'ミナトのひとこと');
+    await waitText(a, '#bk .cms', 'ミナトのひとこと');
+    await kept('ひとこと');
+    await b.click('#bk [data-want]');
+    await waitText(a, '#bk .cast', 'ミナト');
+    await kept('やりたい！');
+    await openEdit(b);
+    await fill(b, '#write [name=title]', '鍋の会を年が明ける前にぜったい開きたい');
+    await save(b);
+    await waitText(a, '#bk h2', '年が明ける前に');
+    await kept('題名の編集');
+    await a.keyboard.type('続き');
+    assert.equal(await a.$eval('#bk [name=say]', e => e.value), '書きかけの続き');
+  });
+
+  test('5 A が書いている途中に B が券を足しても、入力が残る', async t => {
+    const room = await makeRoom();
+    await room.seed('seed');
+    const [a, b] = [(await user(t, 'ハル', room)).page, (await user(t, 'ミナト', room)).page];
+    await openWrite(a);
+    await set(a, '#write [name=date]', '2027-03-03');
+    await a.type('#write [name=place]', '上野');
+    await a.type('#write [name=link]', 'https://example.com/x');
+    await a.type('#write [name=title]', '花見の下見');
+    await openWrite(b);
+    await b.type('#write [name=title]', 'B の券');
+    await save(b);
+    await until(a, () => [...document.querySelectorAll('.tk-list h2')].some(e => e.textContent === 'B の券'));
+    assert.deepEqual(await a.$$eval('#write :is([name=title],[name=date],[name=place],[name=link])', e => e.map(x => x.value)),
+      ['花見の下見', '2027-03-03', '上野', 'https://example.com/x']);
+    assert.equal(await a.evaluate(() => document.activeElement.name), 'title');
+    assert.equal(await a.$eval('#write', e => e.open), true);
+  });
+
+  test('6 写真つきの券が B の一覧とパンフレットに出て、200KB 以下', async t => {
+    const room = await makeRoom();
+    const [a, b] = [(await user(t, 'ハル', room)).page, (await user(t, 'ミナト', room)).page];
+    await openWrite(a);
+    await a.type('#write [name=title]', '写真の券');
+    await choosePhoto(a);
+    await save(a);
+    await shown(b, '.tk-list .bg img');
+    const [id] = await ids(b);
+    await openBook(b, id);
+    await shown(b, '#bk .cover img');
+    const [photo, ...others] = await room.photos();
+    assert.equal(others.length, 0);
+    const bytes = Buffer.from(photo.data, 'base64');
+    assert.ok(bytes.length <= 200 * 1024, `${bytes.length} bytes`);
+    assert.ok(await b.$eval('#bk .cover img', i => Math.max(i.naturalWidth, i.naturalHeight)) <= 1000);
+  });
+
+  test('7 編集で変えた項目だけを書き、B が変えた別の項目は残る', async t => {
+    const room = await makeRoom();
+    const id = await room.seed('edit', { title: '元の題', place: '品川' });
+    const [a, b] = [(await user(t, 'ハル', room)).page, (await user(t, 'ミナト', room)).page];
+    await openBook(a, id);
+    await openEdit(a);
+    await openBook(b, id);
+    await openEdit(b);
+    await fill(b, '#write [name=place]', '新宿');
+    await save(b);
+    await waitText(a, card(id), '新宿'); // A の窓は開いたまま、手元には届いた
+    await fill(a, '#write [name=title]', '直した題');
+    await save(a);
+    for (const page of [a, b]) {
+      await waitText(page, '#bk h2', '直した題');
+      await waitText(page, '#bk .where', '新宿');
+    }
+    await poll(async () => { const [x] = await room.tickets(); return x.title === '直した題' && x.place === '新宿'; }, '2 人の直しが残る');
+  });
+
+  test('8 やった！にすると B の「やった！」に出て、戻せる', async t => {
+    const room = await makeRoom();
+    const id = await room.seed('done', { title: '闇鍋' });
+    const [a, b] = [(await user(t, 'ハル', room)).page, (await user(t, 'ミナト', room)).page];
+    await openBook(a, id);
+    await a.click('#bk [data-done]');
+    await set(a, '#done [name=date]', '2026-12-20');
+    await a.type('#done [name=note]', 'グミは溶ける');
+    await a.click('#done .foot .btn:not(.quiet)');
+    await has(b, `${card(id)}.gone[data-why="「やった！」に移りました"]`);
+    await b.click('[data-tab=done]');
+    await waitText(b, `${card(id)} .stampd`, '済 12/20');
+    await openBook(b, id);
+    await waitText(b, '#bk .review', 'グミは溶ける');
+    await closeBook(b);
+    await a.click('[data-tab=done]');
+    await openBook(a, id);
+    assert.equal(await text(a, '#bk [data-done]'), 'やりたいに戻す');
+    await a.click('#bk [data-done]');
+    await has(b, `${card(id)}.gone[data-why="「やりたい」に戻りました"]`);
+    await b.click('[data-tab=todo]');
+    await has(b, `${card(id)} [data-want]`);
+    await poll(async () => (await room.tickets())[0].doneOn === '', '置き場所で戻る');
+  });
+
+  test('9 A が消すと B は抜け殻（位置は不動）、取り消すと戻り、並べ直すと消える', async t => {
+    const room = await makeRoom();
+    for (const key of ['one', 'two', 'three']) await room.seed(key);
+    const [a, b] = [(await user(t, 'ハル', room)).page, (await user(t, 'ミナト', room)).page];
+    assert.deepEqual(await ids(b), ['one', 'two', 'three']);
+    const places = () => rects(b, ['.tk-list > .tk']);
+    const before = await places();
+    const remove = async () => {
+      await openBook(a, 'one');
+      await a.click('#bk [data-del]');
+      await has(b, `${card('one')}.gone[data-why="削除されました"]`);
+    };
+    await remove();
+    assert.deepEqual(await places(), before);
+    assert.deepEqual(await ids(b), ['one', 'two', 'three']);
+    assert.ok(await b.$$eval(`${card('one')} button`, e => e.length && e.every(x => x.disabled)));
+    await a.click('.toast button'); // 本物のクリックで「取り消す」
+    await has(b, `${card('one')}:not(.gone) [data-want]:not(:disabled)`);
+    assert.deepEqual(await places(), before);
+    await poll(async () => (await room.tickets()).length === 3, '置き場所に戻る');
+    await remove();
+    await b.click('[data-sort=new]');
+    await gone(b, card('one'));
+    assert.deepEqual(await ids(b), ['two', 'three']);
+  });
+
+  test('10 保存を続けて押しても 1 枚だけ', async t => {
+    const room = await makeRoom();
+    const [a, b] = [(await user(t, 'ハル', room)).page, (await user(t, 'ミナト', room)).page];
+    await openWrite(a);
+    await a.type('#write [name=title]', '連打の券');
+    await a.$eval('#write form', f => { f.requestSubmit(); f.requestSubmit(); f.querySelector('#save').click(); f.requestSubmit(); });
+    await closed(a, '#write');
+    await sent(a);
+    await has(b, '.tk-list > .tk');
+    assert.equal((await room.tickets()).length, 1);
+    assert.equal((await ids(a)).length, 1);
+    assert.equal((await ids(b)).length, 1);
+    // 券を 2 回続けて押しても、窓は 1 つで何も増えない
+    await a.locator(`${card((await ids(a))[0])} .info`).click({ count: 2 });
+    await has(a, '#detail[open] .book');
+    assert.equal((await a.$$('dialog[open]')).length, 1);
+    assert.equal((await room.tickets()).length, 1);
+  });
+
+  test('11 圏外で書いて閉じても、つないで開くと 1 枚だけ届く', async t => {
+    const room = await makeRoom();
+    await room.seed('old1');
+    await room.seed('old2', { wants: ['ユイ', 'ソラ'] });
+    const A = await user(t, 'ハル', room);
+    const b = (await user(t, 'ミナト', room)).page;
+    const a = A.page;
+    a.offline = true;
+    await a.setOfflineMode(true);
+    await until(a, () => !navigator.onLine);
+    await openWrite(a);
+    await a.type('#write [name=title]', '圏外の券');
+    await save(a);
+    await waitText(a, '.toast span', 'つながったら自動で送ります');
+    await waitText(a, '.tk-list > .tk:first-child', '送信待ち');
+    assert.equal(await text(a, '.tk-list > .tk:first-child h2'), '圏外の券');
+    assert.equal(await a.$eval('[data-sort=new]', e => e.getAttribute('aria-pressed')), 'true');
+    assert.equal((await room.tickets()).length, 2, '圏外なのに届いている');
+    await a.close();
+    const again = await A.enter();
+    await poll(async () => (await room.tickets()).length >= 3, '開き直すと届く');
+    await has(b, '.tk-list > .tk:nth-child(3)');
+    await sent(again);
+    assert.equal((await room.tickets()).filter(x => x.title === '圏外の券').length, 1);
+    for (const page of [again, b]) {
+      assert.equal((await page.$$eval('.tk-list h2', e => e.filter(x => x.textContent === '圏外の券').length)), 1);
+    }
+  });
+
+  test('12 タグや絵文字は文字として出て、何も実行されない', async t => {
+    const name = '<b>"😀', evil = '<img src=x onerror="window.pwned=1">';
+    const room = await makeRoom();
+    const [a, b] = [(await user(t, name, room)).page, (await user(t, 'ミナト', room)).page];
+    await openWrite(a);
+    for (const field of ['title', 'place']) await a.type(`#write [name=${field}]`, evil);
+    await save(a);
+    await has(b, '.tk-list > .tk');
+    const [id] = await ids(b);
+    await openBook(a, id);
+    await comment(a, evil);
+    await openBook(b, id);
+    await waitText(b, '#bk .cms', evil);
+    for (const page of [a, b]) {
+      assert.equal(await text(page, `${card(id)} h2`), evil);
+      assert.equal(await text(page, `${card(id)} .info span:last-child`), evil);
+      assert.equal(await text(page, '#bk h2'), evil);
+      assert.equal(await text(page, '#bk .where'), evil);
+      assert.equal(await text(page, '#bk .cms p span'), evil);
+      assert.equal(await text(page, '#bk .cms p b'), name);
+      assert.equal(await text(page, '#bk .cast span'), name);
+      assert.equal(await text(page, `${card(id)} .who2 span`), name);
+    }
+    // 書いた本人の付け外し
+    await a.click('#bk [data-want]');
+    await waitText(b, '#bk .cast', 'まだいない');
+    await a.click('#bk [data-want]');
+    await waitText(b, '#bk .cast', name);
+    await poll(async () => (await room.tickets())[0].wants.join() === name, '名前が 1 つだけ');
+    await openEdit(b); // 仕上がりの見本も
+    assert.equal(await text(b, '#prev h2'), evil);
+    for (const page of [a, b]) {
+      assert.equal(await page.evaluate(() => window.pwned), undefined);
+      assert.equal(await page.$('img[src="x"], .tk b, h2 img'), null);
+    }
+  });
+
+  test('13 コピーした文が設計書の形', async t => {
+    const room = await makeRoom();
+    const full = await room.seed('full', {
+      title: '夜の水族館に行く', date: '2027-01-17', place: '品川', link: 'https://example.com/aquarium', wants: ['ハル', 'ミナト', 'ユイ'],
+    });
+    const bare = await room.seed('bare', { title: '闇鍋', wants: [] });
+    const page = (await user(t, 'ハル', room)).page;
+    await page.evaluate(() => { navigator.clipboard.writeText = async v => { window.copied = v; }; });
+    const copy = async sel => {
+      await page.evaluate(() => { window.copied = null; });
+      await tap(page, sel);
+      await until(page, () => window.copied !== null);
+      return page.evaluate(() => window.copied);
+    };
+    const expected = '**夜の水族館に行く**\n日にち：1/17(日)　場所：品川\nhttps://example.com/aquarium\nやりたい！：ハル、ミナト、ユイ';
+    assert.equal(await copy(`${card(full)} [data-copy]`), expected);
+    await waitText(page, '.toast span', 'コピーしました。Discordに貼れます');
+    assert.equal(await copy(`${card(bare)} [data-copy]`), '**闇鍋**');
+    await openBook(page, full);
+    assert.equal(await copy('#bk [data-copy]'), expected);
+  });
+
+  test('14 欠けた券・型の違う券が混じっても、ほかの券は普通に出る', async t => {
+    const room = await makeRoom();
+    await room.seed('good1', { title: 'ふつうの券', place: '品川' });
+    await room.seed('good2', { title: 'もう 1 枚' });
+    await put(`rooms/${room.id}/tickets/broken1`, { title: '欠けた券' });
+    await put(`rooms/${room.id}/tickets/broken2`, {
+      title: 5, date: 20270101, place: ['x'], link: 'javascript:alert(1)', color: 99, by: { a: 'b' },
+      wants: 'ハル', comments: [1, 'a', { id: 2 }], createdAt: 'きのう', photoId: 3, photoY: 'x', doneOn: 1, doneNote: [],
+    });
+    const page = (await user(t, 'ハル', room)).page;
+    await has(page, card('broken2'));
+    assert.equal((await ids(page)).length, 4);
+    assert.equal(await text(page, `${card('good1')} h2`), 'ふつうの券');
+    assert.equal(await text(page, `${card('good1')} .info span:last-child`), '品川');
+    await tap(page, `${card('good2')} [data-want]`);
+    await waitText(page, `${card('good2')} .who2`, 'ハル');
+    await openBook(page, 'good1');
+    await comment(page, '出た');
+    await waitText(page, '#bk .cms', '出た');
+    await closeBook(page);
+    await page.click('[data-sort=new]');
+    assert.equal((await ids(page)).length, 4);
+  });
+
+  for (const size of [PC, PHONE]) {
+    const at = `${size.width}×${size.height}`;
+
+    test(`15 書く窓は動かない（${at}）`, async t => {
+      const room = await makeRoom();
+      const page = (await user(t, 'ハル', room, size)).page;
+      await openWrite(page);
+      const parts = ['#write', '#write .whead', '#write [name=title]', '#write [name=date]', '#write [name=place]', '#write [name=link]',
+        '#papers', '#prev', '.photo', '#write [name=y]', '#write .foot', '#write .foot button', '#err', '#perr'];
+      const measure = () => rects(page, parts, '#write .scroll');
+      const first = await measure();
+      const same = async what => assert.deepEqual(await measure(), first, `${what}の後`);
+      await page.click('#save');
+      await waitText(page, '#err', 'やりたいことを入れてください');
+      await same('誤りの文');
+      await page.click('#papers label:nth-child(8)');
+      await waitText(page, '#cname', '夜');
+      await same('色');
+      await page.type('#write [name=title]', 'とても長い題名'.repeat(8));
+      await page.type('#write [name=place]', '長い場所の名前'.repeat(5));
+      await same('長い入力');
+      await choosePhoto(page);
+      await same('写真');
+      const full = await noBars(page, '#write');
+      if (size === PHONE) assert.ok(full.length, '中で流れる枠が無い＝調べになっていない');
+      await page.click('#nopic');
+      await gone(page, '#prev img');
+      await same('写真を外す');
+    });
+
+    test(`15 パンフレットは動かない（${at}）`, async t => {
+      const room = await makeRoom();
+      const id = await room.seed('book', { title: '動かない窓の券', date: '2027-01-17', place: '品川', link: 'https://example.com/a', wants: ['ハル'] });
+      const page = (await user(t, 'ハル', room, size)).page;
+      await openBook(page, id);
+      // スマホはチラシ全体が流れるので、ひとことの一覧と中のページの高さは増えてよい
+      const parts = ['#detail', '.book', '.leaf', '#bk .hero', '#bk .rule', '#bk .cast', '#bk .say', '#bk .say input',
+        '.ops', '.ops button', '.tear2', '.tear2 button', ...(size === PC ? ['.inside', '#bk .body', '#bk .cms'] : [])];
+      const measure = async () => {
+        await page.$eval('.book', e => { e.scrollTop = 0; });
+        return rects(page, parts);
+      };
+      const first = await measure();
+      const same = async what => assert.deepEqual(await measure(), first, `${what}の後`);
+      for (const pressed of [false, true]) {
+        await page.click('#bk [data-want]');
+        await has(page, `#bk [data-want][aria-pressed="${pressed}"]`);
+        await same('やりたい！');
+      }
+      await room.patch(id, { comments: Array.from({ length: 20 }, (_, i) => ({ id: `m${i}`, by: i % 2 ? 'ハル' : 'ながいなまえの人です', text: `ひとこと${i} `.repeat(6), at: i })) });
+      await until(page, () => document.querySelectorAll('#bk .cms p').length === 20);
+      await same('ひとこと 20 件');
+      await room.patch(id, { wants: ['ハル', ...Array.from({ length: 19 }, (_, i) => `なまえが長い人その${i}`)] });
+      await until(page, () => document.querySelectorAll('#bk .cast span').length === 20);
+      await same('名前 20 人');
+      const full = await noBars(page, '#detail');
+      assert.ok(full.some(n => n.includes('cast')), `名前の枠があふれていない ${full}`);
+      assert.ok(full.some(n => n.includes(size === PC ? 'cms' : 'book')), `流れる枠があふれていない ${full}`);
+    });
+
+    test(`15 操作列は動かない（${at}）`, async t => {
+      const room = await makeRoom();
+      for (let i = 0; i < 9; i++) await room.seed(`todo${i}`);
+      await room.seed('did', { doneOn: '2026-11-28' });
+      const page = (await user(t, 'ハル', room, size)).page;
+      assert.ok(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight));
+      await noBars(page);
+      const parts = ['.bar', '.tabs button', '.sort button', '#add'];
+      const measure = () => rects(page, parts);
+      const first = await measure(), moved = {};
+      // ずれた操作を全部出すため、最後にまとめて比べる
+      for (const sel of ['[data-sort=new]', '[data-tab=done]', '[data-sort=hot]', '[data-tab=todo]']) {
+        await page.click(sel);
+        await has(page, `${sel}[aria-pressed=true]`);
+        await noBars(page);
+        for (const [k, v] of Object.entries(await measure())) if (v !== first[k]) moved[`${sel} の後の ${k}`] = `${first[k]} → ${v}`;
+      }
+      assert.deepEqual(moved, {});
+    });
+  }
+});
+
+test('16 想定外のコンソールエラーと pageerror が 0', () => assert.deepEqual(errors, []));
