@@ -154,16 +154,28 @@ D.addEventListener('click', e => {
 D.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.target.name !== 'say') return;
   if (e.isComposing || e.keyCode === 229) return e.preventDefault();
-  if (touch || e.shiftKey) return; // 改行
+  if (touch || e.shiftKey) { // 改行
+    if (e.target.value.split('\n').length < LIMIT.lines) return;
+    e.preventDefault();
+    return toast(`改行は${LIMIT.lines}行までです`);
+  }
   e.preventDefault();
   e.target.form.requestSubmit();
 });
 const grow = el => {
+  el.style.maxHeight = `${$('.cms', bk).offsetHeight + 38}px`; // チャット欄いっぱい（1 行ぶんの場所 46 − 上のすき間 8）
   el.style.height = '';
   el.style.height = `${el.scrollHeight}px`;
   el.form.classList.toggle('tall', el.offsetHeight > 46);
 };
-D.addEventListener('input', e => { if (e.target.name === 'say') grow(e.target); });
+D.addEventListener('input', e => {
+  if (e.target.name !== 'say') return;
+  const rows = e.target.value.split('\n');
+  // 貼り付けた分は消さず、余った行を最後の行につなげる
+  if (rows.length > LIMIT.lines && !e.isComposing) e.target.value = [...rows.slice(0, LIMIT.lines - 1), rows.slice(LIMIT.lines - 1).join(' ').trim()].join('\n');
+  grow(e.target);
+});
+addEventListener('resize', () => { const el = $('.say textarea', bk); if (D.open && el) grow(el); });
 D.addEventListener('submit', e => {
   e.preventDefault();
   const input = e.target.elements.say, text = input.value.trim().replace(/\n{3,}/g, '\n\n'), t = state.tickets.get(cur);

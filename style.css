@@ -204,8 +204,8 @@ input[type=range]{min-height:36px;padding:0;border:0;background:none!important;a
 /* 場所は 1 行ぶんだけ取り、伸びた分は一覧の上に重ねる（後ろは動かさない） */
 .slot{flex:none;position:relative;height:46px}
 .say{position:absolute;left:0;right:0;bottom:0;z-index:2;flex-direction:row;height:auto;gap:0;padding:0 4px 0 14px;border-radius:3px;background:color-mix(in srgb,#fff 78%,var(--by));box-shadow:inset 0 0 0 1.5px var(--pi)}
-/* 書いた分だけ 4 行まで上に伸び、その先は中で動く */
-body .say textarea{flex:1;margin:0;min-width:0;height:46px;min-height:46px;max-height:124px;padding:9px 0;line-height:1.55;resize:none;overflow-y:auto;background:none;color:var(--pi);border:0;border-radius:0}
+/* 書いた分だけ、チャット欄の高さまで上に伸びる（上限は book.js の grow） */
+body .say textarea{flex:1;margin:0;min-width:0;height:46px;min-height:46px;padding:9px 0;line-height:1.55;resize:none;overflow-y:auto;background:none;color:var(--pi);border:0;border-radius:0}
 .say textarea::placeholder{color:inherit;opacity:.75}
 .say:focus-within{box-shadow:inset 0 0 0 2.5px var(--pi)}
 .say textarea:focus-visible{outline:0}

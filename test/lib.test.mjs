@@ -8,7 +8,7 @@ const ticket = (id, o) => cleanTicket(id, { createdAt: 0, ...o });
 test('定数', () => {
   assert.equal(Object.keys(PAPER).length, 8);
   assert.deepEqual(PAPER.sky, ['水色', '#b0d8f0', '#2d3047', '#a01f45', '#e7f3fb']);
-  assert.deepEqual(LIMIT, { title: 60, place: 40, link: 500, name: 12, comment: 140, note: 200, wants: 50, comments: 200 });
+  assert.deepEqual(LIMIT, { title: 60, place: 40, link: 500, name: 12, comment: 140, lines: 10, note: 200, wants: 50, comments: 200 });
 });
 
 test('discordText: 全部ある', () => assert.equal(

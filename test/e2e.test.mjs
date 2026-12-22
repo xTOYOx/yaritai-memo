@@ -606,10 +606,23 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     // 改行を打たなくても、1 列に入りきらなければ折り返して伸びる。上限の後は中で動く
     await page.type('#bk [name=say]', 'あ'.repeat(40));
     assert.ok(await h() > one);
-    await page.type('#bk [name=say]', 'い'.repeat(100));
-    const top = await h();
-    await set(page, '#bk [name=say]', '\n'.repeat(30));
-    assert.ok(await h() <= 130 && top <= 130, `伸びすぎ ${top}`);
+    // 10 行で止まる。続けて押しても増えず、貼り付けた分は消さずに 10 行に収める
+    const value = () => page.$eval('#bk [name=say]', e => e.value);
+    await set(page, '#bk [name=say]', '');
+    for (let i = 1; i <= 13; i++) {
+      await page.type('#bk [name=say]', `${i}`);
+      await page.keyboard.down('Shift');
+      await page.keyboard.press('Enter');
+      await page.keyboard.up('Shift');
+    }
+    assert.equal((await value()).split('\n').length, 10);
+    await waitText(page, '.toast', '改行は10行までです');
+    const ten = await h();
+    assert.ok(ten > 250, `10 行ぶん広がらない ${ten}`);
+    await set(page, '#bk [name=say]', Array.from({ length: 14 }, (_, i) => `行${i}`).join('\n'));
+    assert.equal((await value()).split('\n').length, 10);
+    assert.ok((await value()).endsWith('行9 行10 行11 行12 行13'));
+    assert.equal(await page.evaluate(() => document.querySelector('.say').getBoundingClientRect().top > document.querySelector('.rule').getBoundingClientRect().bottom), true, 'チャット欄からはみ出した');
     assert.equal(await still(), place, 'ほかの部品が動いた');
   });
   test('21 スマホの Enter は改行、「送る」で送る', async t => {
@@ -620,6 +633,11 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     await comment(page, '上');
     await page.type('#bk [name=say]', '下');
     assert.equal(await page.$eval('#bk [name=say]', e => e.value), '上\n下');
+    // 低い画面でも、広がるのはチャット欄の中だけ
+    await page.setViewport({ width: 375, height: 560, isMobile: true, hasTouch: true });
+    await set(page, '#bk [name=say]', '\n'.repeat(9));
+    assert.equal(await page.evaluate(() => document.querySelector('.say').getBoundingClientRect().top > document.querySelector('.rule').getBoundingClientRect().bottom), true, 'チャット欄からはみ出した');
+    await set(page, '#bk [name=say]', '上\n下');
     await page.click('#bk .mini');
     await poll(async () => (await room.tickets())[0].comments[0]?.text === '上\n下', '届く');
   });

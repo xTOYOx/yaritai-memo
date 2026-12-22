@@ -5,7 +5,7 @@ export const PAPER = { // 名前, 紙, インク, 印, 写真の上の文字
   kraft: ['クラフト', '#efcf80', '#1a150a', '#96210f', '#faf1d9'], violet: ['藤', '#d3c8ee', '#2d3047', '#a01f45', '#f2eefa'],
   white: ['白', '#ffffff', '#2d3047', '#b32650', '#ffffff'], night: ['夜', '#1f1d1a', '#efcf80', '#ff9d7a', '#faf1d9'],
 };
-export const LIMIT = { title: 60, place: 40, link: 500, name: 12, comment: 140, note: 200, wants: 50, comments: 200 };
+export const LIMIT = { title: 60, place: 40, link: 500, name: 12, comment: 140, lines: 10, note: 200, wants: 50, comments: 200 };
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
