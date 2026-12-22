@@ -706,17 +706,31 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
       await whole();
       assert.equal(await page.$eval('#done', e => e.open), false);
     }
-    // 引いている途中は、上だけめくれて、下はまだ付いている
+    // 引いている途中は、右上からめくれて、左下はまだ付いている。紙の角はいつも指の所
     const grip = await (await has(page, `${card('x')} .tear .cnt`)).clickablePoint();
+    const tipAt = (x, y) => until(page, (x, y) => [...document.querySelectorAll('.flap > polygon')].some(el =>
+      [...el.points].some(p => { const q = p.matrixTransform(el.getScreenCTM()); return Math.hypot(q.x - x, q.y - y) < 1.5; })), x, y);
     await page.mouse.move(grip.x, grip.y);
     await page.mouse.down();
-    await page.mouse.move(grip.x, grip.y + 70, { steps: 4 });
-    const [top, bottom] = await page.$eval(`${card('x')} .tear`, e => {
-      const r = e.getBoundingClientRect(), at = y => document.elementsFromPoint(r.left + 8, y).includes(e);
-      return [at(r.top + 8), at(r.bottom - 8)];
-    });
-    assert.deepEqual([top, bottom], [false, true]);
+    for (const [x, y] of [[0, 30], [25, 70], [-30, 90]]) {
+      await page.mouse.move(grip.x + x, grip.y + y, { steps: 4 });
+      await tipAt(grip.x + x, grip.y + y);
+    }
+    assert.deepEqual(await page.$eval(`${card('x')} .tear`, e => {
+      const r = e.getBoundingClientRect(), at = (x, y) => document.elementsFromPoint(x, y).includes(e);
+      return [at(r.right - 8, r.top + 8), at(r.left + 8, r.bottom - 8)];
+    }), [false, true]);
     await page.mouse.up();
+    await whole();
+    // ちぎれた後も、角は指の所。一覧の枠の外へ出ても切れない
+    await page.mouse.move(grip.x, grip.y);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + 60, grip.y + 200, { steps: 6 });
+    await tipAt(grip.x + 60, grip.y + 200);
+    assert.equal(await page.$eval('.app', e => getComputedStyle(e).overflowX), 'visible');
+    await page.mouse.up();
+    await has(page, '#done[open]');
+    await page.click('#done [data-close]');
     await whole();
     assert.equal(await page.$('.flap'), null);
     await tear(page, 'x', 160, '.want');
@@ -741,25 +755,26 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     const at = async id => (await has(page, `${card(id)} .tear .cnt`)).clickablePoint();
     const swipe = async (p, dy, hold) => {
       await page.touchscreen.touchStart(p.x, p.y);
-      if (hold) await sleep(hold);
+      if (hold) await has(page, '.tearing');
       for (let i = 1; i <= 8; i++) { await page.touchscreen.touchMove(p.x, p.y + dy * i / 8); await sleep(16); }
       await page.touchscreen.touchEnd();
     };
-    await swipe(await at('a'), -200, 0);
+    await swipe(await at('a'), -200, false);
     await until(page, () => scrollY > 50);
     assert.equal(await page.$('.tearing'), null);
+    await sleep(600); // 指を離した後の惰性が止まるまで
     await page.evaluate(() => scrollTo(0, 0));
-    await sleep(300);
+    await until(page, () => scrollY === 0);
     // 長押しだけして離すと、やり方を知らせる
     const p = await at('a');
     await page.touchscreen.touchStart(p.x, p.y);
-    await sleep(450);
+    await has(page, '.tearing');
     await page.touchscreen.touchEnd();
     await waitText(page, '.toast', '下へ引くと');
     await until(page, () => !document.querySelector('.tearing'));
     await sleep(450);
     const y = await page.evaluate(() => scrollY);
-    await swipe(await at('a'), 170, 450);
+    await swipe(await at('a'), 170, true);
     await has(page, '#done[open]');
     assert.equal(await page.evaluate(() => scrollY), y, '引いている間に画面が動いた');
     await page.click('#done .foot .btn:not(.quiet)');

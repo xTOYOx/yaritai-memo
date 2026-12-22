@@ -441,7 +441,7 @@ body #write .big input{font:700 24px/1.4 var(--title)}
 /* 書く窓の誤りの文は、窓が全幅に満たないと 2 行になるので先に取る */
 @media(max-width:1003px){#write .err{height:48px}}
 /* ---- 半券をちぎる ---- */
-.app{overflow-x:clip} /* 傾いた半券で横に動かないように */
+body{overflow-x:clip} /* めくれた半券で横に動かないように。切るのは画面の端だけ */
 .tk-list .tear{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .tk-list .tk:not(.gone) .tear:has(.want){cursor:grab}
 .tk-list .tk.tearing{z-index:3;translate:none!important;box-shadow:none;filter:drop-shadow(0 7px 8px #2d304755);background:linear-gradient(var(--p) 0 0) 0 0/var(--tw) var(--th) no-repeat}
