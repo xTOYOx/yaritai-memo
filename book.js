@@ -110,6 +110,7 @@ export function refreshBook() {
 }
 
 async function del(t) {
+  if (removing.has(t.id)) return; // 消している間に開き直して押しても 1 回だけ
   removing.add(t.id);
   D.close(); // 先に閉じる：二度押しと、消えた知らせを防ぐ
   try {
