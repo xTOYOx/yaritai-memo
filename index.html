@@ -50,8 +50,10 @@
    <label>名前<input name="who" maxlength="12" autocomplete="off"></label>
    <p class="err" id="gerr" role="alert"></p></div>
   <div class="band"><span>入場券</span></div>
-  <div class="tear"><p>一度入れば<br>次からは<br>そのまま<br>開きます</p><button class="copy">入る</button></div>
+  <div class="tear"><p>一度入れば<br>次からは<br>そのまま<br>開きます</p><button class="copy" disabled>入る</button></div>
 </form></div>
+<script>/* app.js を読むまで一覧が先に見えないように、初めての人には入口を出しておく */
+if(!localStorage.getItem('yaritai.room')||!localStorage.getItem('yaritai.me'))document.getElementById('gate').hidden=false</script>
 <dialog id="detail" aria-labelledby="dt"><div id="bk"></div></dialog>
 <dialog id="done" class="small" aria-labelledby="dnt"><form method="dialog" novalidate>
   <div class="whead"><h2 id="dnt">やった！にする</h2></div>
