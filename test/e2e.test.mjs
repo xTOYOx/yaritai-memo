@@ -500,6 +500,35 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     }
   });
 
+  test('17 押している最中にほかの人の変更が届いても、その押しが効く', async t => {
+    const room = await makeRoom();
+    await room.seed('x');
+    const { page } = await user(t, 'ハル', room);
+    const press = async (sel, change) => {
+      const p = await (await has(page, sel)).clickablePoint();
+      await page.mouse.move(p.x, p.y);
+      await page.mouse.down();
+      await room.patch('x', change);
+      // 画面を描き直さなくても、中身が届いたことは控えで分かる
+      await until(page, async (r, want) => {
+        const { getDocsFromCache, collection, getFirestore } = await import('https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js');
+        const snap = await getDocsFromCache(collection(getFirestore(), 'rooms', r, 'tickets'));
+        return snap.docs.some(d => Object.entries(want).every(([k, v]) => d.data()[k] === v));
+      }, room.id, change);
+      await sleep(100);
+      await page.mouse.up();
+    };
+    await press(`${card('x')} .want`, { place: '海' });
+    await poll(async () => (await room.tickets())[0].wants.includes('ハル'), '一覧の「やりたい！」が付く');
+    await waitText(page, `${card('x')} .info`, '海');
+    await press(`${card('x')} .open`, { place: '山' });
+    await has(page, '#detail[open] .book');
+    await waitText(page, '#bk .where', '山');
+    await press('#bk .tear2 [data-want]', { place: '川', doneNote: '' });
+    await poll(async () => !(await room.tickets())[0].wants.includes('ハル'), 'パンフレットの「やりたい！」が外れる');
+    await waitText(page, '#bk .where', '川');
+  });
+
   test('13 コピーした文が設計書の形', async t => {
     const room = await makeRoom();
     const full = await room.seed('full', {

@@ -123,6 +123,12 @@ document.addEventListener('wrote', e => {
 });
 document.addEventListener('renamed', render); // 名前の窓が state.me を替えた後
 
+// 押している間に描き直すとボタンが入れ替わり、その押しが消える。離すまで待つ
+let pressed = 0, late = null;
+const flush = () => { clearTimeout(pressed); pressed = 0; late?.(); late = null; };
+addEventListener('pointerdown', () => { clearTimeout(pressed); pressed = setTimeout(flush, 1500); }, true); // 離した知らせが来ない時の保険
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => setTimeout(flush, 60), true); // click は離した後に来る
+
 /* ---- 入口 ---- */
 const gate = $('#gate'), form = $('form', gate), enter = $('button', form);
 const say = text => { $('#gerr').textContent = text; };
@@ -142,7 +148,7 @@ function open(room, me) {
   render();
   const opened = Date.now();
   let cached = true;
-  stop = store.openRoom(room, (tickets, fromCache) => {
+  const show = (tickets, fromCache) => {
     state.tickets = new Map(tickets.map(t => [t.id, t]));
     // 開いた直後は手元の控えが先に届くので、サーバーの中身が届いた時にもう一度だけ並べる
     const first = !loaded || (cached && !fromCache && Date.now() - opened < 5000);
@@ -150,10 +156,14 @@ function open(room, me) {
     loaded = true;
     if (!(wrote && showWrote())) first ? reorder() : render();
     refreshBook();
+  };
+  stop = store.openRoom(room, (...news) => {
+    if (pressed) late = () => show(...news); else show(...news);
   }, error => {
     if (error.code !== 'permission-denied') return toast('読み込めませんでした');
     localStorage.removeItem('yaritai.room');
     stop?.();
+    late = null;
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     state.tickets.clear();
     cards.clear();
