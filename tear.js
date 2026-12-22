@@ -83,9 +83,6 @@ function peel(t) {
   const [p, q] = t.holes, up = [off(t, p) > 0, off(t, q) > 0], line = $('line', flap); // 裏返った切り取り線の穴
   line.style.display = up[0] || up[1] ? '' : 'none';
   if (up[0] || up[1]) put(line, up[0] ? turn(p) : cross(p, q), up[1] ? turn(q) : cross(p, q));
-  // ちぎれた後も、つまんだ角は指の所
-  const c = turn(tip);
-  flap.style.translate = t.torn ? `${t.q[0] - c[0]}px ${t.q[1] - c[1]}px` : '';
 }
 
 const tween = (t, ms, step) => new Promise(done => {
@@ -111,35 +108,44 @@ function pull() {
   finish();
 }
 
-// ひらひらと、画面の下まで落ちる
+// 切れた紙は、縮んで見えていた分がぴんと伸びて元の大きさに戻り、裏表のある 1 枚の紙としてひらひら落ちる
 async function flutter(t) {
-  const { card, flap, x0, y0, box, tip, v, a } = t, r = card.getBoundingClientRect();
-  const all = Math.max(...box.map(p => t.s - off(t, p))) + 1;
-  const d = off(t, box[2].map(n => n / 2)) - t.s + all, mid = box[2].map((n, i) => n / 2 - d * v[i]); // 裏返った紙の真ん中
-  const y = r.top + y0 + mid[1] + t.q[1] - (tip[1] - all * v[1]);
-  // 落ちる紙でページが伸びないよう、券から外して画面に置く
-  flap.style.cssText += `position:fixed;z-index:9;left:${r.left + x0}px;top:${r.top + y0}px;transform-origin:${mid[0]}px ${mid[1]}px;--p:${getComputedStyle(card).getPropertyValue('--p')}`;
-  document.body.append(flap);
-  slide(t, all, 140);
+  const { card, stub, flap, box, tip, a, v } = t, r = card.getBoundingClientRect(), [W, H] = box[2];
+  const scrap = document.createElement('div'), front = stub.cloneNode(true);
+  front.removeAttribute('style');
+  scrap.className = `scrap${t.side ? '' : ' down'}`;
+  scrap.inert = true;
+  scrap.style.cssText = `${card.style.cssText};--p:${getComputedStyle(card).getPropertyValue('--p')};width:${W}px;height:${H}px`;
+  scrap.innerHTML = '<div></div><div><i></i></div>';
+  scrap.firstChild.append(front);
+  stub.style.clipPath = 'polygon(0 0)';
+  flap.style.display = 'none';
   if (calm.matches) return;
-  const far = innerHeight - y + 120, way = tip[0] ? -1 : 1, frames = [];
-  for (let i = 0; i <= 40; i++) {
-    const k = i / 40, w = k * Math.PI * 4, big = Math.min(1, k * 4); // 左右に 2 往復。振れは少しずつ大きく
+  document.body.append(scrap);
+  // 折り返しは p - (折り目からの距離)×v。from は切れた瞬間の見かけの形、to は縮みもゆがみも無い折り返し（＝回した紙の裏）
+  const turned = v => [v[0] * a[0] - 1, v[1] * a[0], -v[0] * a[1], 1 - v[1] * a[1]];
+  const from = turned(v), to = turned(a.map(n => n * 2));
+  const at = [r.left + t.x0 + t.q[0], r.top + t.y0 + t.q[1]], arm = [tip[0] - W / 2, H / 2 - tip[1]]; // つまんだ角の場所と、角から見た紙の真ん中（裏から）
+  const pose = e => {
+    const m = from.map((n, i) => n + (to[i] - n) * e);
+    return { m, x: at[0] + m[0] * arm[0] + m[2] * arm[1] - W / 2, y: at[1] + m[1] * arm[0] + m[3] * arm[1] - H / 2 };
+  };
+  const far = innerHeight - pose(1).y - H / 2 + Math.hypot(W, H) * 0.7, time = 1200 + far, way = tip[0] ? -1 : 1, frames = [];
+  for (let i = 0; i <= 60; i++) {
+    const k = i / 60, w = k * Math.PI * 4, big = Math.min(1, k * 4); // 左右に 2 往復。振れは少しずつ大きく
+    const { m, x, y } = pose(1 - (1 - Math.min(1, k * time / 240)) ** 2);
     const down = far * (k ** 1.4 - 0.035 * big * Math.sin(w * 2)); // 振れの端では少し止まる
-    frames.push({ opacity: Math.min(1, (1 - k) * 6), transform: `translate(${way * 46 * big * Math.sin(w)}px,${down}px) perspective(700px) rotate(${way * -20 * big * Math.cos(w)}deg) rotateX(${48 * big * Math.sin(w + 0.6)}deg) rotateY(${way * 28 * big * Math.sin(w)}deg)` });
+    const f = Math.min(1, Math.max(0, (k - 0.2) / 0.4)), flip = 180 * f * f * (3 - 2 * f); // 途中で 1 回ひるがえって表が出る
+    frames.push({ transform: `translate(${x + way * 46 * big * Math.sin(w)}px,${y + down}px) perspective(900px) rotateX(${flip + 32 * big * Math.sin(w + 0.6)}deg) rotateY(${way * 26 * big * Math.sin(w)}deg) rotate(${way * -16 * big * Math.sin(w + 0.4)}deg) matrix(${m},0,0) rotateY(180deg)` });
   }
-  await flap.animate(frames, { duration: 1100 + far, fill: 'forwards' }).finished.catch(() => {});
+  await scrap.animate(frames, { duration: time, fill: 'forwards' }).finished.catch(() => {});
+  scrap.remove();
 }
 
 async function restore(t) {
   const { card, stub, flap } = t;
   if (card.classList.contains('tearing')) {
-    for (const a of flap.getAnimations()) a.cancel();
-    if (t.torn) { // 券に戻す
-      t.torn = false;
-      flap.style.cssText = `left:${t.x0}px;top:${t.y0}px`;
-      card.append(flap);
-    }
+    flap.style.display = '';
     await slide(t, 0, 280);
   }
   flap.remove();

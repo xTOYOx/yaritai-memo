@@ -450,6 +450,14 @@ body{overflow-x:clip} /* めくれた半券で横に動かないように。切�
 /* めくれて裏返った紙 */
 .flap{position:absolute;z-index:1;overflow:visible;pointer-events:none;filter:drop-shadow(0 5px 6px #2d304766)}
 .flap polygon:first-of-type{fill:color-mix(in srgb,var(--p) 88%,#fff)}
+/* 切れて落ちる紙。1 枚目が表、2 枚目が裏 */
+.scrap{position:fixed;z-index:9;left:0;top:0;pointer-events:none;color:var(--pi);transform-style:preserve-3d}
+.scrap>div{position:absolute;inset:0;display:grid;backface-visibility:hidden;filter:drop-shadow(0 6px 7px #2d304759)}
+.scrap>div:last-child{transform:rotateY(180deg)}
+.scrap .tear,.scrap i{--hole:transparent 2.6px,#000 3px;background:var(--p);mask:radial-gradient(circle at 0 5px,var(--hole)) 0 0/100% 10px}
+.scrap i{background:linear-gradient(#0000,#0000000f),color-mix(in srgb,var(--p) 88%,#fff);mask-image:radial-gradient(circle at 100% 5px,var(--hole))}
+.scrap.down .tear,.scrap.down i{mask:radial-gradient(circle at 5px 0,var(--hole)) 0 0/10px 100%}
+.scrap .tear::before{display:none}
 .flap line{stroke:var(--ground);stroke-width:5.2;stroke-linecap:round;stroke-dasharray:0 10}
 /* 切り取り線の穴を、両方の紙のふちに残す */
 .tearing .tear::before{display:none}

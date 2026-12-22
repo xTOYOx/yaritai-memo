@@ -742,17 +742,28 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     assert.notEqual(await page.$eval(`${card('x')} .tear`, e => e.style.clipPath), 'polygon(0px 0px)');
     // 端まで引くと、押したままでも手から離れて落ち、窓が出る。落ちる紙でページは伸びない
     const tall = await page.evaluate(() => document.documentElement.scrollHeight);
+    const motion = value => page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value }]);
+    await motion('no-preference'); // ふだんの試験は動きを省いている
     await page.mouse.move(grip.x + 60, grip.y + 350, { steps: 6 });
-    await has(page, 'body > .flap');
+    await has(page, 'body > .scrap');
+    // 落ちる紙は、元の半券と同じ大きさで、縮みもゆがみも無い
+    const [size, m] = await page.evaluate(s => {
+      const e = document.querySelector('.scrap'), k = e.getAnimations()[0].effect.getKeyframes();
+      const o = document.querySelector(s);
+      return [[e.offsetWidth - o.offsetWidth, e.offsetHeight - o.offsetHeight], k.slice(20).map(f => /matrix\(([^)]*)/.exec(f.transform)[1].split(',').map(Number))];
+    }, `${card('x')} .tear`);
+    assert.deepEqual(size, [0, 0]);
+    for (const [a, b, c, d] of m) assert.ok(Math.abs(Math.hypot(a, b) - 1) + Math.abs(Math.hypot(c, d) - 1) + Math.abs(a * c + b * d) < 0.001 && a * d - b * c > 0, `${[a, b, c, d]}`);
     await sleep(700);
     assert.equal(await page.evaluate(() => document.documentElement.scrollHeight), tall);
     await has(page, '#done[open]');
     await page.mouse.up();
     await sleep(100);
+    await motion('reduce');
     assert.deepEqual(await page.$$eval('dialog[open]', a => a.map(e => e.id)), ['done']);
     await page.click('#done [data-close]');
     await whole();
-    assert.equal(await page.$('.flap'), null);
+    assert.equal(await page.$('.flap, .scrap'), null);
     await tear(page, 'x', 360, '.want');
     await has(page, '#done[open]');
     assert.equal(await page.evaluate(() => String(getSelection())), '', '引いた先の文字が選ばれた');

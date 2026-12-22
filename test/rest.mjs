@@ -7,10 +7,12 @@ const value = v => Array.isArray(v) ? { arrayValue: { values: v.map(value) } }
 const fields = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, value(v)]));
 // Bearer owner は規則を通らずに書ける（エミュレーターだけ）
 export async function rest(method, path, data) {
-  const res = await fetch(`${BASE}/${path}`, {
+  const send = () => fetch(`${BASE}/${path}`, {
     method, headers: { authorization: 'Bearer owner', 'content-type': 'application/json' },
     body: data && JSON.stringify({ fields: fields(data) }),
   });
+  // 起動した直後のエミュレーターは、同時に来た接続を切る（ECONNRESET）ことがある。1 回だけやり直す
+  const res = await send().catch(() => new Promise(r => setTimeout(r, 500)).then(send));
   if (!res.ok) throw new Error(await res.text());
   return res.json();
 }
