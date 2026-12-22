@@ -104,9 +104,28 @@ photo(photoId): Promise<string|null>                    // object URL。getDocFr
 
 ### Task 3: 画面（`index.html`・`style.css`・`app.js`・`photo.js`）
 
-3a（Step 1〜3）、3b（Step 4）、3c（Step 5〜7）に分けて渡す。
+3a（Step 1〜3）、3b（Step 4）、3c（Step 5〜7）に分けて渡す。Step 1 は親が済ませた（画像で見本と一致）。
 
-**Files:** Create 上の 4 つ。**Consumes:** Task 1・2 の一覧の名前どおり。**Produces（`photo.js`）:** `shrink(file): Promise<{bytes:Uint8Array, url:string, k:number}>`（見本の `shrink`。開けない時は throw）
+**Files:** `ui.js`（共有の部品）、`app.js`（入口・一覧・押した時の振り分け）、`book.js`（パンフレット）、`write.js`（書く・やった！・名前の窓）、`photo.js`。
+
+**画面どうしの Interfaces:**
+```js
+// ui.js
+$(sel, root=document)
+state = {room, me, tickets: Map<id,Ticket>, tab:'todo', sort:'hot'}
+toast(text, undo?)            // undo があれば「取り消す」を 6 秒出す。無ければ 2.2 秒。開いている窓の中に出す
+act(promise): Promise<boolean>  // 失敗したら「保存できませんでした」を toast して false
+bg(t), wantBtn(t), copyBtn(t)   // 見本と同じ HTML。写真は <img data-photo="ID"> で出し、fillPhotos が埋める
+fillPhotos(root)                // data-photo の img に store.photo の URL を入れる（近づいたら）
+toggleWant(id), copyTicket(id)  // 押した時の動き
+// book.js
+openBook(id), refreshBook()     // refreshBook は state.tickets が変わるたびに呼ばれる
+// write.js
+openWrite(ticket?), openDone(ticket), openName()
+// 書き終えたら document に CustomEvent('wrote',{detail:id})。app.js が新しい順にして先頭を見せる
+```
+
+**Consumes:** Task 1・2 の一覧の名前どおり。**Produces（`photo.js`）:** `shrink(file): Promise<{bytes:Uint8Array, url:string, k:number}>`（見本の `shrink`。開けない時は throw）
 
 - [ ] **Step 1: 見本を分ける**：`final.html` の生きている HTML と CSS を `index.html`・`style.css` に移す。使われていない指定は持ち込まない
 - [ ] **Step 2: 入口**：`localStorage` の `yaritai.room`・`yaritai.me` があれば素通り。無ければ入場券。`checkRoom` の結果で「合言葉が違うようです」「つながりませんでした」。`ready` が false なら「まだ準備中です」。読み込み中に `permission-denied` が来たら入場券に戻す
