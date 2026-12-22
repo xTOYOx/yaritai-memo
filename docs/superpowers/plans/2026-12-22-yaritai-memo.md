@@ -78,7 +78,7 @@ test('scrimK: 白は暗く、黒は 0.3');  // 全面白 → 0.6 以上 0.8 以�
 ```js
 ready: boolean                         // config.js に projectId がある、または ?emu
 checkRoom(room): Promise<'ok'|'wrong'|'offline'>   // getDocFromServer。5 秒で返事が無ければ 'offline'
-openRoom(room, onTickets, onError): () => void     // onSnapshot(includeMetadataChanges)。onTickets(Ticket[])、戻り値で停止
+openRoom(room, onTickets, onError): () => void     // onSnapshot(includeMetadataChanges)。onTickets(Ticket[], fromCache)、戻り値で停止
 newId(): string
 saveNew(id, fields, photoBytes|null): Promise<void>     // createdAt は serverTimestamp。写真があれば writeBatch で同時に
 saveEdit(ticket, patch, photo): Promise<void>           // photo: undefined=そのまま / null=外す / Uint8Array=差し替え

@@ -134,9 +134,13 @@ function open(room, me) {
   gate.hidden = true;
   behind(false);
   render();
-  stop = store.openRoom(room, tickets => {
+  const opened = Date.now();
+  let cached = true;
+  stop = store.openRoom(room, (tickets, fromCache) => {
     state.tickets = new Map(tickets.map(t => [t.id, t]));
-    const first = !loaded;
+    // 開いた直後は手元の控えが先に届くので、サーバーの中身が届いた時にもう一度だけ並べる
+    const first = !loaded || (cached && !fromCache && Date.now() - opened < 5000);
+    cached &&= fromCache;
     loaded = true;
     if (!(wrote && showWrote())) first ? reorder() : render();
     refreshBook();

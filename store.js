@@ -48,7 +48,7 @@ export function openRoom(key, onTickets, onError) {
   room = key;
   return onSnapshot(collection(db, 'rooms', key, 'tickets'), { includeMetadataChanges: true },
     snap => onTickets(snap.docs.map(d =>
-      cleanTicket(d.id, d.data({ serverTimestamps: 'estimate' }), d.metadata.hasPendingWrites))),
+      cleanTicket(d.id, d.data({ serverTimestamps: 'estimate' }), d.metadata.hasPendingWrites)), snap.metadata.fromCache),
     onError);
 }
 
