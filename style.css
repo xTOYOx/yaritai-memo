@@ -168,7 +168,8 @@ input[type=range]{min-height:36px;padding:0;border:0;background:none!important;a
 .cover.tx .orn{display:none}
 .tcy{text-combine-upright:all}
 /* 中のページ：上に日にち・場所・人を小さくまとめ、残りは全部ひとこと */
-.inside{display:flex;flex-direction:column;overflow:hidden;background:var(--pg)}
+/* isolate：中の重なり（入力欄など）が、めくれる途中の表紙より手前に出ないように */
+.inside{isolation:isolate;display:flex;flex-direction:column;overflow:hidden;background:var(--pg)}
 .inside::before{content:"";position:absolute;inset:0 auto 0 0;width:46px;background:linear-gradient(270deg,transparent,#0000001c);pointer-events:none;z-index:1}
 .body{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 30px 14px 44px;outline:0}
 .hero{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;height:56px}

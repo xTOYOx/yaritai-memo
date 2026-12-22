@@ -645,6 +645,25 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     assert.equal(await page.$eval('#bk .cms > :last-child p', e => e.textContent), '自分の');
   });
 
+  test('23 めくれる途中の表紙より手前に、右ページの物が出ない', async t => {
+    const room = await makeRoom();
+    await room.seed('x', { comments: [{ id: 'c', by: 'ユイ', text: 'あ', at: 1 }] });
+    const { page } = await user(t, 'ハル', room);
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+    await openBook(page, 'x');
+    // 表紙がまだ右ページを全部おおっている所で止め、右ページのどこを指しても表紙に当たるか
+    const front = await page.evaluate(() => {
+      document.getAnimations().forEach(a => { a.pause(); a.currentTime = 70; });
+      const r = document.querySelector('#bk .inside').getBoundingClientRect(), bad = new Set();
+      for (let i = 1; i < 10; i++) for (let j = 1; j < 24; j++) {
+        const e = document.elementFromPoint(r.x + r.width * i / 10, r.y + r.height * j / 24);
+        if (!e.closest('.leaf')) bad.add(e.className || e.tagName);
+      }
+      return [...bad];
+    });
+    assert.deepEqual(front, []);
+  });
+
   test('13 コピーした文が設計書の形', async t => {
     const room = await makeRoom();
     const full = await room.seed('full', {
