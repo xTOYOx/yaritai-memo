@@ -99,7 +99,7 @@ export function openBook(id) {
 <div class="hero"></div>
 <div class="who"><span>やりたい！<i></i></span><p class="cast"></p></div><p class="review"></p><div class="rule"></div>
 <div class="cms" role="log" aria-label="ひとこと"></div>
-<form class="say"><textarea name="say" rows="1" maxlength="${LIMIT.comment}" aria-label="ひとことを書く" placeholder="ひとことを書く" autocomplete="off" enterkeyhint="${touch ? 'enter' : 'send'}"></textarea><button class="mini">送る</button></form>
+<div class="slot"><form class="say"><textarea name="say" rows="1" maxlength="${LIMIT.comment}" aria-label="ひとことを書く" placeholder="ひとことを書く" autocomplete="off" enterkeyhint="${touch ? 'enter' : 'send'}"></textarea><button class="mini">送る</button></form></div>
 </div>
 <div class="tear2"><span></span>${copyBtn(t)}<button class="want" data-close>閉じる</button></div></section></div>`;
   paint(t);
@@ -159,10 +159,9 @@ D.addEventListener('keydown', e => {
   e.target.form.requestSubmit();
 });
 const grow = el => {
-  const end = atEnd();
   el.style.height = '';
   el.style.height = `${el.scrollHeight}px`;
-  if (end) toEnd();
+  el.form.classList.toggle('tall', el.offsetHeight > 46);
 };
 D.addEventListener('input', e => { if (e.target.name === 'say') grow(e.target); });
 D.addEventListener('submit', e => {

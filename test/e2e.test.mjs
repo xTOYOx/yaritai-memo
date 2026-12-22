@@ -579,13 +579,15 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
 
   test('20 ひとことは改行でき、長い文で欄が伸び、送ると戻る', async t => {
     const room = await makeRoom();
-    await room.seed('x');
+    await room.seed('x', { comments: Array.from({ length: 20 }, (_, i) => ({ id: `c${i}`, by: 'ユイ', text: `その${i}`, at: i })) });
     const { page } = await user(t, 'ハル', room);
     await openBook(page, 'x');
+    // 後ろの一覧は、入力欄が伸びても大きさも位置も変わらない
+    const list = () => page.$eval('#bk .cms', e => [e.getBoundingClientRect().top, e.offsetHeight, e.scrollTop].join());
     const h = () => page.$eval('#bk [name=say]', e => e.offsetHeight);
     const still = () => page.evaluate(() => ['#detail', '#bk .hero', '#bk .mini', '#bk .ops', '#bk .tear2']
       .map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(); }).join('|'));
-    const one = await h(), place = await still();
+    const one = await h(), place = await still(), behind = await list();
     await page.type('#bk [name=say]', '一行目');
     await page.keyboard.down('Shift');
     await page.keyboard.press('Enter');
@@ -593,12 +595,13 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     await page.type('#bk [name=say]', '二行目');
     const two = await h();
     assert.ok(two > one, `伸びない ${one}→${two}`);
-    assert.deepEqual((await room.tickets())[0].comments, [], 'Shift+Enter で送られた');
+    assert.equal(await list(), behind, '一覧が動いた');
+    assert.equal((await room.tickets())[0].comments.length, 20, 'Shift+Enter で送られた');
     await page.keyboard.press('Enter');
-    await waitText(page, '#bk .msg p', '一行目');
+    await waitText(page, '#bk .msg.mine p', '一行目');
     assert.equal(await h(), one, '送った後に戻らない');
-    await poll(async () => (await room.tickets())[0].comments[0]?.text === '一行目\n二行目', '改行のまま届く');
-    const lines = await page.$eval('#bk .msg p', e => Math.floor(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)));
+    await poll(async () => (await room.tickets())[0].comments.at(-1).text === '一行目\n二行目', '改行のまま届く');
+    const lines = await page.$eval('#bk .msg.mine p', e => Math.floor(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)));
     assert.equal(lines, 2, '改行して見える');
     // 改行を打たなくても、1 列に入りきらなければ折り返して伸びる。上限の後は中で動く
     await page.type('#bk [name=say]', 'あ'.repeat(40));
