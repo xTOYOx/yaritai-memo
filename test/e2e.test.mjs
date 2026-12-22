@@ -295,7 +295,7 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     await comment(b, 'ミナトのひとこと');
     await waitText(a, '#bk .cms', 'ミナトのひとこと');
     await kept('ひとこと');
-    await b.click('#bk [data-want]');
+    await tap(b, '#bk [data-want]');
     await waitText(a, '#bk .cast', 'ミナト');
     await kept('やりたい！');
     await openEdit(b);
@@ -487,9 +487,9 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
       assert.equal(await text(page, `${card(id)} .who2 span`), name);
     }
     // 書いた本人の付け外し
-    await a.click('#bk [data-want]');
+    await tap(a, '#bk [data-want]');
     await waitText(b, '#bk .cast', 'まだいない');
-    await a.click('#bk [data-want]');
+    await tap(a, '#bk [data-want]');
     await waitText(b, '#bk .cast', name);
     await poll(async () => (await room.tickets())[0].wants.join() === name, '名前が 1 つだけ');
     await openEdit(b); // 仕上がりの見本も
@@ -668,7 +668,7 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
       const first = await measure();
       const same = async what => assert.deepEqual(await measure(), first, `${what}の後`);
       for (const pressed of [false, true]) {
-        await page.click('#bk [data-want]');
+        await tap(page, '#bk [data-want]');
         await has(page, `#bk [data-want][aria-pressed="${pressed}"]`);
         await same('やりたい！');
       }
