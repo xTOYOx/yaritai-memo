@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#2d3047">
+<title>やりたいことメモ</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%232d3047' d='M2 8h28v5a3 3 0 0 0 0 6v5H2v-5a3 3 0 0 0 0-6z'/><path stroke='%23efcf80' stroke-width='2' stroke-dasharray='2 2' d='M21 9v14'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@400;700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="mast"><div class="mast-in">
+  <button class="me" id="me" title="名前を変える"></button>
+  <h1>やりたいことメモ</h1><div class="orn"><i></i></div><p class="lead" id="lead"></p>
+</div></header>
+<div class="bar"><div class="bar-in">
+  <div class="tabs"><button data-tab="todo">やりたい<b id="n1"></b></button><button data-tab="done">やった！<b id="n2"></b></button></div>
+  <div class="sort" role="group" aria-label="並び順"><button data-sort="hot">人気順</button><button data-sort="new">新しい順</button></div>
+  <button class="btn wr" id="add">＋ 書く</button>
+</div></div>
+<div class="app">
+  <main id="list"></main>
+  <div class="orn end"><i></i></div>
+</div>
+
+<dialog id="write" aria-labelledby="wt"><form method="dialog" novalidate>
+  <div class="whead"><h2 id="wt">やりたいことを書く</h2></div>
+  <div class="scroll two"><div class="colL">
+    <label class="big">やりたいこと<input name="title" autofocus maxlength="60" aria-describedby="err" autocomplete="off"></label>
+    <p class="err" id="err" role="alert"></p>
+    <div class="pair"><label>日にち<input name="date" type="date"></label>
+    <label>場所<input name="place" maxlength="40" autocomplete="off"></label></div>
+    <label>リンク<input name="link" type="url" inputmode="url" autocomplete="off"></label>
+    <fieldset><legend>紙の色<span id="cname"></span></legend><div class="papers" id="papers"></div></fieldset>
+   </div><div class="colR">
+    <p class="cap">仕上がり</p><div id="prev"></div>
+    <div class="photo"><label class="btn quiet">写真を選ぶ<input type="file" name="pic" accept="image/*"></label><button type="button" class="btn quiet" id="nopic" disabled>写真を外す</button></div>
+    <p class="err" id="perr" role="alert"></p>
+    <label class="ypos">写真の上下の位置<input type="range" name="y" min="0" max="100" value="50" disabled></label>
+   </div></div>
+  <div class="foot"><button type="button" class="btn quiet" data-close>やめる</button><button class="btn" id="save">メモに残す</button></div>
+</form></dialog>
+<div id="gate" hidden><form class="tk entry" novalidate>
+  <div class="face"><h2>やりたいことメモ</h2><div class="orn"><i></i></div>
+   <label>合言葉<input type="password" name="pass" autocomplete="off"></label>
+   <label>名前<input name="who" maxlength="12" autocomplete="off"></label>
+   <p class="err" id="gerr" role="alert"></p></div>
+  <div class="band"><span>入場券</span></div>
+  <div class="tear"><p>一度入れば<br>次からは<br>そのまま<br>開きます</p><button class="copy">入る</button></div>
+</form></div>
+<dialog id="detail" aria-labelledby="dt"><div id="bk"></div></dialog>
+<dialog id="done" class="small" aria-labelledby="dnt"><form method="dialog" novalidate>
+  <div class="whead"><h2 id="dnt">やった！にする</h2></div>
+  <div class="scroll"><label>やった日<input name="date" type="date" required></label>
+    <label>感想（なくてもよい）<textarea name="note" maxlength="200" rows="3"></textarea></label>
+    <p class="err" role="alert"></p></div>
+  <div class="foot"><button type="button" class="btn quiet" data-close>やめる</button><button class="btn">やった！へ移す</button></div>
+</form></dialog>
+<dialog id="who" class="small" aria-labelledby="wht"><form method="dialog" novalidate>
+  <div class="whead"><h2 id="wht">名前を変える</h2></div>
+  <div class="scroll"><label>名前<input name="who" maxlength="12" autocomplete="off"></label>
+    <p class="err" role="alert"></p>
+    <p class="note">前に付けた「やりたい！」や書いた券の名前は、そのまま残ります</p>
+    <button type="button" class="leave" id="leave">この端末から出る</button></div>
+  <div class="foot"><button type="button" class="btn quiet" data-close>やめる</button><button class="btn">変える</button></div>
+</form></dialog>
+<div class="toast" role="status"><span></span><button type="button" hidden>取り消す</button></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
