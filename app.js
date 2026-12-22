@@ -8,6 +8,7 @@ import { openWrite, openName } from './write.js';
 /* ---- 一覧 ---- */
 const list = $('#list');
 const cards = new Map(); // ID ごとに要素を使い回す
+const arrived = new Set(); // サーバーに届いたことのある券
 let order = [], loaded = false, wrote = null, stop = null;
 
 const face = t => `<div class="face ${t.photoId ? 'pic' : ''}">${bg(t)}<h2><button class="open" data-open="${esc(t.id)}">${esc(t.title)}</button></h2><div class="orn"><i></i></div>
@@ -75,6 +76,9 @@ function render() {
   if (!loaded) return list.replaceChildren();
 
   // 見ている間は並びを変えず、新しい券だけ末尾に足す
+  for (const t of all) if (!t.pending) arrived.add(t.id);
+  // 届く前に断られた券は「削除された」のではないので、抜け殻を残さない
+  order = order.filter(id => state.tickets.has(id) || arrived.has(id));
   const seen = new Set(order);
   order.push(...sortIds(all, state.tab, 'new').filter(id => !seen.has(id)));
   if (!order.length) {
@@ -104,8 +108,10 @@ function reorder() {
 
 function showWrote() {
   if (!state.tickets.has(wrote)) return false; // まだ届いていなければ、届いた時に
+  // 届く前の時刻は秒で丸まり、直前の券より古く見えることがあるので、必ず先頭に置く
+  order = [wrote, ...sortIds([...state.tickets.values()], state.tab, state.sort).filter(id => id !== wrote)];
   wrote = null;
-  reorder();
+  render();
   scrollTo(0, 0);
   return true;
 }
