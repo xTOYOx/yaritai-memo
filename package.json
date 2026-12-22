@@ -4,7 +4,10 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "test:lib": "node --test test/lib.test.mjs"
+    "test:lib": "node --test test/lib.test.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-yaritai \"node --test test/rules.test.mjs test/store.test.mjs\"",
+    "test:e2e": "firebase emulators:exec --only firestore --project demo-yaritai \"node --test test/e2e.test.mjs\"",
+    "test": "npm run test:lib && npm run test:rules && npm run test:e2e"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
