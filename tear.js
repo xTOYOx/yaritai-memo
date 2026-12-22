@@ -7,7 +7,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const list = $('#list');
 let g = null; // いまの指
 let blocked = false; // 引いた後の click で、下のボタンを押したことにしない
-let held = false, falling = false; // つまんだ指がまだ付いている、紙が落ちている途中
+let held = false; // つまんだ指がまだ付いている
 
 function begin() {
   clearTimeout(g.timer);
@@ -28,6 +28,7 @@ function begin() {
   g.tip = g.q[0] < W / 2 ? [0, 0] : [W, 0]; // つまむ角。左半分なら左上、右半分なら右上
   g.end = side ? [0, H] : [W - g.tip[0], 0]; // 切り取り線の、最後にはがれる端
   // 画面の下に余りが少ない時は、短く引いても端まで届くようにする
+  g.slack = BACK;
   const low = bend(g, [g.q[0], g.q[1] + innerHeight - 24 - g.py]);
   g.slack = Math.min(BACK, Math.max(0, low.reach / low.need - 1));
   const t = g;
@@ -47,7 +48,9 @@ const off = (t, p) => (p[0] - t.tip[0]) * t.a[0] + (p[1] - t.tip[1]) * t.a[1] + 
 function bend(t, q) {
   const v = [t.tip[0] - q[0], t.tip[1] - q[1]], dir = t.tip[0] ? 1 : -1;
   // 横に引いても線がまとめて外れないよう、傾きに限りを付ける
-  const x = Math.min(t.side && dir < 0 ? 0.35 : 0.8, Math.max(t.side ? 0 : 0.4, v[0] * dir / (Math.hypot(...v) || 1)));
+  // PC の左上からの時は、引くほど折り目を水平に近づけ、右下が付いたまま残らないようにする
+  const most = t.side && dir < 0 ? 0.35 * Math.max(0, 1 - q[1] / (t.end[1] * (1 + t.slack))) : 0.8;
+  const x = Math.min(most, Math.max(t.side ? 0 : 0.4, v[0] * dir / (Math.hypot(...v) || 1)));
   const a = [x * dir, -Math.sqrt(1 - x * x)];
   return { v, a, reach: Math.max(0, v[0] * a[0] + v[1] * a[1]), need: (t.tip[0] - t.end[0]) * a[0] + (t.tip[1] - t.end[1]) * a[1] };
 }
@@ -109,8 +112,8 @@ function pull() {
 }
 
 // 切れた紙は、縮んで見えていた分がぴんと伸びて元の大きさに戻り、裏表のある 1 枚の紙としてひらひら落ちる
-async function flutter(t) {
-  const { card, stub, flap, box, tip, a, v } = t, r = card.getBoundingClientRect(), [W, H] = box[2];
+function flutter(t) {
+  const { card, stub, flap, box, tip, end, a, v } = t, r = card.getBoundingClientRect(), [W, H] = box[2];
   const scrap = document.createElement('div'), front = stub.cloneNode(true);
   front.removeAttribute('style');
   scrap.className = `scrap${t.side ? '' : ' down'}`;
@@ -125,10 +128,13 @@ async function flutter(t) {
   // 折り返しは p - (折り目からの距離)×v。from は切れた瞬間の見かけの形、to は縮みもゆがみも無い折り返し（＝回した紙の裏）
   const turned = v => [v[0] * a[0] - 1, v[1] * a[0], -v[0] * a[1], 1 - v[1] * a[1]];
   const from = turned(v), to = turned(a.map(n => n * 2));
-  const at = [r.left + t.x0 + t.q[0], r.top + t.y0 + t.q[1]], arm = [tip[0] - W / 2, H / 2 - tip[1]]; // つまんだ角の場所と、角から見た紙の真ん中（裏から）
+  // 最後まで付いていた角を軸に、下へ伸びる。at はその角の場所、arm は角から見た紙の真ん中（裏から）
+  const d = off(t, end), at = [r.left + t.x0 + end[0] - d * v[0], r.top + t.y0 + end[1] - d * v[1]], arm = [end[0] - W / 2, H / 2 - end[1]];
   const pose = e => {
     const m = from.map((n, i) => n + (to[i] - n) * e);
-    return { m, x: at[0] + m[0] * arm[0] + m[2] * arm[1] - W / 2, y: at[1] + m[1] * arm[0] + m[3] * arm[1] - H / 2 };
+    const y = at[1] + m[1] * arm[0] + m[3] * arm[1], tall = (Math.abs(m[1]) * W + Math.abs(m[3]) * H) / 2;
+    // 切り取る前にあった高さより上へは出ない
+    return { m, x: at[0] + m[0] * arm[0] + m[2] * arm[1] - W / 2, y: y + Math.max(0, at[1] - (y - tall)) * e - H / 2 };
   };
   const far = innerHeight - pose(1).y - H / 2 + Math.hypot(W, H) * 0.7, time = 1200 + far, way = tip[0] ? -1 : 1, frames = [];
   for (let i = 0; i <= 60; i++) {
@@ -138,12 +144,13 @@ async function flutter(t) {
     const f = Math.min(1, Math.max(0, (k - 0.2) / 0.4)), flip = 180 * f * f * (3 - 2 * f); // 途中で 1 回ひるがえって表が出る
     frames.push({ transform: `translate(${x + way * 46 * big * Math.sin(w)}px,${y + down}px) perspective(900px) rotateX(${flip + 32 * big * Math.sin(w + 0.6)}deg) rotateY(${way * 26 * big * Math.sin(w)}deg) rotate(${way * -16 * big * Math.sin(w + 0.4)}deg) matrix(${m},0,0) rotateY(180deg)` });
   }
-  await scrap.animate(frames, { duration: time, fill: 'forwards' }).finished.catch(() => {});
-  scrap.remove();
+  t.scrap = scrap;
+  scrap.animate(frames, { duration: time, fill: 'forwards' }).onfinish = () => scrap.remove();
 }
 
 async function restore(t) {
   const { card, stub, flap } = t;
+  t.scrap?.remove(); // 落ちている途中でも、券に戻す
   if (card.classList.contains('tearing')) {
     flap.style.display = '';
     await slide(t, 0, 280);
@@ -155,7 +162,7 @@ async function restore(t) {
   document.dispatchEvent(new CustomEvent('renamed')); // 引いている間に届いた変更を描く
 }
 
-async function finish(cancelled) {
+function finish(cancelled) {
   const t = g;
   clearTimeout(t.timer);
   g = null;
@@ -165,11 +172,9 @@ async function finish(cancelled) {
     if (t.touch && !t.moved && !cancelled) toast('下まで引くと、ちぎれます');
     return restore(t);
   }
-  falling = true;
-  await flutter(t);
-  falling = false;
   const ticket = state.tickets.get(t.id);
-  if (!ticket || ticket.doneOn) return restore(t); // 落ちている間に、ほかの人が消した・移した
+  if (!ticket || ticket.doneOn) return restore(t); // 引いている間に、ほかの人が消した・移した
+  flutter(t);
   // 決めた時は、「やった！」に移った知らせが届いて描き直されるまで、ちぎれたままにしておく
   openDone(ticket, done => { if (done) t.flap.remove(); else restore(t); });
 }
@@ -177,7 +182,7 @@ async function finish(cancelled) {
 addEventListener('pointerdown', () => { blocked = false; }, true); // 新しく押した分は捨てない
 list.addEventListener('pointerdown', e => {
   const stub = e.target.closest('.tear'), card = stub?.closest('.tk:not(.gone,.tearing)');
-  if (g || falling || !card || !e.isPrimary || e.button) return;
+  if (g || !card || !e.isPrimary || e.button) return;
   const id = card.dataset.id, t = state.tickets.get(id);
   if (!t || t.doneOn) return;
   g = { card, stub, id, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, pointer: e.pointerId, touch: e.pointerType !== 'mouse' };

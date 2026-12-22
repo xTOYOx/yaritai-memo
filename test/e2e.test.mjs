@@ -134,6 +134,20 @@ async function tear(page, id, far, sel = '.cnt') {
   await page.mouse.move(p.x + 4, p.y + far, { steps: 8 });
   await page.mouse.up();
 }
+// 落ちる紙：元の半券と同じ大きさで、伸びきった後は縮みもゆがみも無く、切り取る前の下の端より上へ出ない
+async function checkFall(page, id) {
+  const { size, m, up } = await page.evaluate(s => {
+    const e = document.querySelector('.scrap'), o = document.querySelector(s), r = o.getBoundingClientRect();
+    const frames = e.getAnimations()[0].effect.getKeyframes().map(f => f.transform), W = e.offsetWidth, H = e.offsetHeight;
+    const side = r.left - o.parentNode.getBoundingClientRect().left > 5, line = side ? r.bottom : r.top;
+    const top = t => { const M = new DOMMatrix(t); return Math.min(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => { const p = M.transformPoint(new DOMPoint(x * W / 2, y * H / 2)); return p.y / p.w + H / 2; })); };
+    return { size: [W - o.offsetWidth, H - o.offsetHeight], up: Math.max(...frames.map(t => line - top(t))),
+      m: frames.slice(20).map(t => /matrix\(([^)]*)/.exec(t)[1].split(',').map(Number)) };
+  }, `${card(id)} .tear`);
+  assert.deepEqual(size, [0, 0]);
+  for (const [a, b, c, d] of m) assert.ok(Math.abs(Math.hypot(a, b) - 1) + Math.abs(Math.hypot(c, d) - 1) + Math.abs(a * c + b * d) < 0.001 && a * d - b * c > 0, `${[a, b, c, d]}`);
+  assert.ok(up < 2, `切り取る前の下の端より ${up}px 上へ出た`);
+}
 const openWrite = async page => { await page.click('#add'); await has(page, '#write[open]'); };
 const openEdit = async page => { await page.click('#bk [data-edit]'); await has(page, '#write[open]'); };
 const save = async page => { await page.click('#save'); await closed(page, '#write'); };
@@ -746,22 +760,15 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     await motion('no-preference'); // ふだんの試験は動きを省いている
     await page.mouse.move(grip.x + 60, grip.y + 350, { steps: 6 });
     await has(page, 'body > .scrap');
-    // 落ちる紙は、元の半券と同じ大きさで、縮みもゆがみも無い
-    const [size, m] = await page.evaluate(s => {
-      const e = document.querySelector('.scrap'), k = e.getAnimations()[0].effect.getKeyframes();
-      const o = document.querySelector(s);
-      return [[e.offsetWidth - o.offsetWidth, e.offsetHeight - o.offsetHeight], k.slice(20).map(f => /matrix\(([^)]*)/.exec(f.transform)[1].split(',').map(Number))];
-    }, `${card('x')} .tear`);
-    assert.deepEqual(size, [0, 0]);
-    for (const [a, b, c, d] of m) assert.ok(Math.abs(Math.hypot(a, b) - 1) + Math.abs(Math.hypot(c, d) - 1) + Math.abs(a * c + b * d) < 0.001 && a * d - b * c > 0, `${[a, b, c, d]}`);
-    await sleep(700);
+    assert.ok(await page.$('#done[open]'), '紙が落ちきるのを待たずに窓が出る');
     assert.equal(await page.evaluate(() => document.documentElement.scrollHeight), tall);
-    await has(page, '#done[open]');
+    await checkFall(page, 'x');
     await page.mouse.up();
     await sleep(100);
-    await motion('reduce');
     assert.deepEqual(await page.$$eval('dialog[open]', a => a.map(e => e.id)), ['done']);
     await page.click('#done [data-close]');
+    await page.waitForFunction(() => !document.querySelector('.scrap'), { timeout: 500 }); // やめたら、落ちている途中でも券に戻る
+    await motion('reduce');
     await whole();
     assert.equal(await page.$('.flap, .scrap'), null);
     await tear(page, 'x', 360, '.want');
@@ -796,6 +803,25 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
       await page.mouse.up();
       assert.equal(left[0], 'polygon(0px 0px)', `${size.height} ${sel} 下の余り ${left[1]}`);
       await has(page, '#done[open]');
+    }
+  });
+  test('27 どこをつかんでも、切れた紙は上へはみ出さない', async t => {
+    const room = await makeRoom();
+    await room.seed('x');
+    const { page } = await user(t, 'ハル', room);
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+    for (const [x, y, dx] of [[12, 12, 0], [70, 60, 0], [70, 200, 30], [100, 20, 0], [155, 100, 0], [155, 20, -60], [40, 40, 80], [150, 40, 80]]) {
+      const r = await page.$eval(`${card('x')} .tear`, e => { const r = e.getBoundingClientRect(); return [r.x, r.y]; });
+      await page.mouse.move(r[0] + x, r[1] + y);
+      await page.mouse.down();
+      await page.mouse.move(r[0] + x, r[1] + y + 30, { steps: 3 });
+      await sleep(180);
+      await page.mouse.move(r[0] + x + dx, r[1] + y + 380, { steps: 25 });
+      await has(page, 'body > .scrap');
+      await checkFall(page, 'x').catch(e => { throw new Error(`つかんだ所 ${[x, y, dx]}: ${e.message}`); });
+      await page.mouse.up();
+      await page.click('#done [data-close]');
+      await until(page, () => !document.querySelector('.tearing'));
     }
   });
   test('25 スマホ：長押ししてから引くとちぎれ、ふつうのスクロールではちぎれない', async t => {
