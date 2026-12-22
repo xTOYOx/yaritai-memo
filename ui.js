@@ -72,13 +72,8 @@ async function put(text) {
     if (!ok) throw new Error('copy');
   }
 }
-export async function copyTicket(id) {
+export const copyText = (text, done) => put(text).then(() => toast(done), () => toast('コピーできませんでした'));
+export function copyTicket(id) {
   const t = state.tickets.get(id);
-  if (!t) return;
-  try {
-    await put(discordText(t));
-    toast('コピーしました。Discordに貼れます');
-  } catch {
-    toast('コピーできませんでした');
-  }
+  if (t) copyText(discordText(t), 'コピーしました。Discordに貼れます');
 }

@@ -46,7 +46,8 @@
 </form></dialog>
 <div id="gate" hidden><form class="tk entry" novalidate>
   <div class="face"><h2>やりたいことメモ</h2><div class="orn"><i></i></div>
-   <label>合言葉<input type="password" name="pass" autocomplete="off"></label>
+   <p class="invited" hidden>友達から招待されています<br>名前を入れてください</p>
+   <label class="pw">合言葉<input type="password" name="pass" autocomplete="off"></label>
    <label>名前<input name="who" maxlength="12" autocomplete="off"></label>
    <p class="err" id="gerr" role="alert"></p></div>
   <div class="band"><span>入場券</span></div>
@@ -63,10 +64,12 @@ if(!localStorage.getItem('yaritai.room')||!localStorage.getItem('yaritai.me'))do
   <div class="foot"><button type="button" class="btn quiet" data-close>やめる</button><button class="btn">やった！へ移す</button></div>
 </form></dialog>
 <dialog id="who" class="small" aria-labelledby="wht"><form method="dialog" novalidate>
-  <div class="whead"><h2 id="wht">名前を変える</h2></div>
+  <div class="whead"><h2 id="wht">名前と招待</h2></div>
   <div class="scroll"><label>名前<input name="who" maxlength="12" autocomplete="off"></label>
     <p class="err" role="alert"></p>
     <p class="note">前に付けた「やりたい！」や書いた券の名前は、そのまま残ります</p>
+    <button type="button" class="btn quiet" id="invite">招待リンクをコピー</button>
+    <p class="note">リンクを開いた人は、合言葉なしで入れます。仲間だけに送ってください</p>
     <button type="button" class="leave" id="leave">この端末から出る</button></div>
   <div class="foot"><button type="button" class="btn quiet" data-close>やめる</button><button class="btn">変える</button></div>
 </form></dialog>

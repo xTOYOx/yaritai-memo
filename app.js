@@ -131,6 +131,12 @@ for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => 
 
 /* ---- 入口 ---- */
 const gate = $('#gate'), form = $('form', gate), enter = $('button', form);
+let invite = ''; // 招待リンクで来た時の番号
+const setInvite = id => {
+  invite = id;
+  $('.pw', form).hidden = !!id;
+  $('.invited', form).hidden = !id;
+};
 const say = text => { $('#gerr').textContent = text; };
 const behind = on => document.querySelectorAll('.mast, .bar, .app').forEach(el => { el.inert = on; });
 
@@ -177,25 +183,30 @@ function open(room, me) {
 form.addEventListener('submit', async e => {
   e.preventDefault();
   const pass = form.elements.pass.value, me = form.elements.who.value.trim();
-  if (!pass || !me) return say('合言葉と名前を入れてください');
+  if (!me || !(pass || invite)) return say(invite ? '名前を入れてください' : '合言葉と名前を入れてください');
   if (!store.ready) return say('まだ準備中です（接続設定がありません）');
   say('');
   enter.disabled = true;
   enter.ariaBusy = 'true';
   let room, result;
   try {
-    room = await roomId(pass);
+    room = invite || await roomId(pass);
     result = await store.checkRoom(room);
   } catch (error) {
     result = error instanceof RangeError ? 'wrong' : 'offline';
   }
   enter.disabled = false;
   enter.ariaBusy = null;
+  if (result === 'wrong' && invite) {
+    setInvite('');
+    return say('この招待リンクは使えません。合言葉で入ってください');
+  }
   if (result === 'wrong') return say('合言葉が違うようです');
   if (result !== 'ok') return say('つながりませんでした。電波を確かめてください');
   localStorage.setItem('yaritai.room', room);
   localStorage.setItem('yaritai.me', me);
   form.elements.pass.value = '';
+  setInvite('');
   open(room, me);
 });
 
@@ -222,7 +233,15 @@ list.addEventListener('click', e => {
 
 /* ---- 始まり ---- */
 const room = localStorage.getItem('yaritai.room'), me = localStorage.getItem('yaritai.me');
+const linked = location.hash.startsWith('#i='), key = /^#i=([0-9a-f]{64})$/.exec(location.hash)?.[1];
+if (linked) history.replaceState(null, '', location.pathname + location.search); // 鍵を画面と履歴に残さない
+addEventListener('hashchange', () => { if (location.hash.startsWith('#i=')) location.reload(); }); // 開いたままのタブに貼った時
 enter.disabled = false;
 render();
-if (room && me && store.ready) open(room, me);
-else showGate(store.ready ? '' : 'まだ準備中です（接続設定がありません）');
+// 別の置き場所への招待なら、入る前に入口で確かめる
+if (room && me && store.ready && (!key || key === room)) open(room, me);
+else {
+  if (key) setInvite(key);
+  showGate(!store.ready ? 'まだ準備中です（接続設定がありません）'
+    : linked && !key ? '招待リンクが途中で切れているようです' : '');
+}

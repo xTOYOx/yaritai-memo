@@ -2,7 +2,7 @@
 import { PAPER, LIMIT, esc, paperStyle, when, today, dateParts, checkInput } from './lib.js';
 import * as store from './store.js';
 import { shrink } from './photo.js';
-import { $, state, toast, act } from './ui.js';
+import { $, state, toast, act, copyText } from './ui.js';
 
 const sleep = (ms, value) => new Promise(r => setTimeout(r, ms, value));
 
@@ -234,6 +234,9 @@ who.addEventListener('submit', e => {
   document.dispatchEvent(new CustomEvent('renamed'));
   toast('名前を変えました');
 });
+// 鍵は # の後ろに付ける。ここはサーバーに送られない
+$('#invite').addEventListener('click', () =>
+  copyText(`${location.origin}${location.pathname}${location.search}#i=${state.room}`, '招待リンクをコピーしました'));
 leave.addEventListener('click', async () => {
   leave.disabled = true;
   localStorage.removeItem('yaritai.room');

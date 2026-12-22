@@ -529,6 +529,54 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     await waitText(page, '#bk .where', '川');
   });
 
+  test('18 招待リンク：コピーした物を開くと、名前だけで入れる', async t => {
+    const room = await makeRoom();
+    await room.seed('x');
+    const { page: a } = await user(t, 'ハル', room);
+    await a.evaluate(() => { navigator.clipboard.writeText = async s => { window.copied = s; }; });
+    await a.click('#me');
+    await has(a, '#who[open]');
+    await a.click('#invite');
+    await waitText(a, '.toast', '招待リンクをコピーしました');
+    const link = await a.evaluate(() => window.copied);
+    assert.equal(link, `${APP}#i=${room.id}`);
+
+    const { page: b, context } = await user(t, 'ミナト');
+    // 開いたままのタブに貼った時（# だけが変わる）
+    await b.evaluate(u => { location.href = u; }, link);
+    await has(b, '#gate:not([hidden]) .invited:not([hidden])');
+    await has(b, '#gate .copy:not(:disabled)');
+    assert.equal(b.url(), APP, '鍵がアドレス欄に残る');
+    assert.equal(await b.$eval('#gate [name=pass]', e => e.checkVisibility()), false);
+    await b.click('#gate .copy');
+    await waitText(b, '#gerr', '名前を入れてください');
+    await b.type('#gate [name=who]', 'ミナト');
+    await b.click('#gate .copy');
+    await has(b, card('x'));
+    await b.reload();
+    await loaded(b);
+    // もう入っている人は、そのまま開く
+    const again = await openPage(context, '18 again', PC);
+    await again.goto(link);
+    await has(again, card('x'));
+    assert.equal(await again.$eval('#gate', e => e.hidden), true);
+    assert.equal(again.url(), APP);
+  });
+  test('19 使えない招待リンクは断り、合言葉の欄に戻る', async t => {
+    const { page } = await user(t, 'ミナト');
+    await page.goto('about:blank');
+    await page.goto(`${APP}#i=${'e'.repeat(64)}`);
+    await has(page, '#gate .copy:not(:disabled)');
+    await page.type('#gate [name=who]', 'ミナト');
+    await page.click('#gate .copy');
+    await waitText(page, '#gerr', 'この招待リンクは使えません');
+    assert.equal(await page.$eval('#gate [name=pass]', e => e.checkVisibility()), true);
+    await page.goto('about:blank');
+    await page.goto(`${APP}#i=${'e'.repeat(20)}`);
+    await waitText(page, '#gerr', '途中で切れている');
+    assert.equal(page.url(), APP);
+  });
+
   test('13 コピーした文が設計書の形', async t => {
     const room = await makeRoom();
     const full = await room.seed('full', {
