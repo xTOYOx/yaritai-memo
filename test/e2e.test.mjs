@@ -706,6 +706,19 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
       await whole();
       assert.equal(await page.$eval('#done', e => e.open), false);
     }
+    // 引いている途中は、上だけめくれて、下はまだ付いている
+    const grip = await (await has(page, `${card('x')} .tear .cnt`)).clickablePoint();
+    await page.mouse.move(grip.x, grip.y);
+    await page.mouse.down();
+    await page.mouse.move(grip.x, grip.y + 70, { steps: 4 });
+    const [top, bottom] = await page.$eval(`${card('x')} .tear`, e => {
+      const r = e.getBoundingClientRect(), at = y => document.elementsFromPoint(r.left + 8, y).includes(e);
+      return [at(r.top + 8), at(r.bottom - 8)];
+    });
+    assert.deepEqual([top, bottom], [false, true]);
+    await page.mouse.up();
+    await whole();
+    assert.equal(await page.$('.flap'), null);
     await tear(page, 'x', 160, '.want');
     await has(page, '#done[open]');
     assert.ok(await page.$('.tearing'), 'ちぎれたまま窓が出る');
