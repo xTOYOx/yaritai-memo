@@ -25,8 +25,8 @@ const hero = t => {
   return `<div class="date">${d ? `<b>${d.md}</b><span>${d.year}年<br>${d.wd}曜日</span>` : '<b class="no">いつか</b>'}</div>
 <div><p class="where ${t.place ? '' : 'no'}">${esc(t.place) || '場所はこれから'}</p>${t.link ? `<a class="url" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer">${esc(host(t.link))}</a>` : ''}</div>`;
 };
-const review = t => t.doneOn && t.doneNote
-  ? `<p class="sec">感想<i>済 ${dateParts(t.doneOn).md}</i></p><p>${esc(t.doneNote)}</p>` : '';
+// 一覧の先頭に入れる。上に差し込むと、入力欄が下がってしまう
+const review = t => t.doneOn && t.doneNote ? `<p class="review"><b>感想</b><span>${esc(t.doneNote)}</span></p>` : '';
 const comments = t => [...t.comments].reverse().map(c =>
   `<p><b>${esc(c.by)}</b><span>${esc(c.text)}</span>${c.by === state.me ? `<button class="del" data-drop="${esc(c.id)}" aria-label="このひとことを消す">消す</button>` : ''}</p>`).join('')
   || '<p class="none">まだありません</p>';
@@ -61,9 +61,7 @@ function paint(t) {
   put('.hero', hero(t));
   put('.sec i', `${t.wants.length}人`);
   put('.cast', t.wants.map(n => `<span>${esc(n)}</span>`).join('') || 'まだいない');
-  put('.review', review(t));
-  $('.review', bk).hidden = !review(t);
-  put('.cms', comments(t));
+  put('.cms', review(t) + comments(t));
   put('[data-done]', t.doneOn ? 'やりたいに戻す' : 'やった！にする');
   // 「閉じる」などは作り直さず、先頭の「やりたい！」だけ替える
   const tear = $('.tear2', bk), want = wantBtn(t);
@@ -90,7 +88,6 @@ export function openBook(id) {
 <section class="pg inside"><div class="body" tabindex="-1">
 <div class="hero"></div><div class="rule"></div>
 <p class="sec">やりたい！<i></i></p><p class="cast"></p>
-<div class="review"></div>
 <p class="sec">ひとこと</p>
 <form class="say"><input name="say" maxlength="${LIMIT.comment}" aria-label="ひとことを書く" placeholder="ひとことを書く" autocomplete="off"><button class="mini">送る</button></form>
 <div class="cms"></div>
