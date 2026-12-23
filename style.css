@@ -367,12 +367,12 @@ body #write .big input{font:700 24px/1.4 var(--title)}
   #write .foot .btn{padding:0 22px}
 }
 @media(max-width:600px){
-  body .mast .mast-in{padding-top:56px;padding-bottom:22px}
+  body .mast .mast-in{padding-top:78px;padding-bottom:26px}
   .mast-in{padding:52px 14px 20px;gap:9px}
   body .mast h1{font-size:33px;letter-spacing:.03em}
   .mast .orn{width:200px}
   .lead{font-size:15px}
-  .corner{top:10px;right:14px;gap:16px}
+  .corner{top:8px;right:14px;gap:18px}
   .bar-in{gap:0;padding:6px 14px 4px;flex-wrap:wrap}
   .tabs{gap:18px}
   .tabs button{font-size:19px;min-height:46px}
