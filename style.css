@@ -451,7 +451,7 @@ body #write .big input{font:700 24px/1.4 var(--title)}
 /* 仕上がり：本物の券を縮めて見せる（write.js の fit）。枠は、ふつうの券の縦横の比 */
 #prev{position:relative;margin:8px 0 16px;aspect-ratio:583/226}
 #prev .tk{position:absolute;left:0;top:0;transform-origin:0 0;transition:none}#prev h2{margin:0}
-@media(max-width:600px){#prev{aspect-ratio:362/300}}
+@media(max-width:600px){#prev{width:62%;margin-inline:auto;aspect-ratio:362/300}}
 /* 仕上がりの写真を動かす */
 #prev:has(.bg){cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 #prev:has(.bg):active{cursor:grabbing}#prev:has(.bg) *{cursor:inherit}
