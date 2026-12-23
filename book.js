@@ -182,7 +182,7 @@ D.addEventListener('submit', e => {
   if (t.comments.length >= LIMIT.comments) return toast(`ひとことは${LIMIT.comments}件までです`);
   input.value = '';
   grow(input);
-  input.focus({ preventScroll: true });
+  if (touch) input.blur(); else input.focus({ preventScroll: true }); // スマホで戻すと、閉じかけたキーボードがまた開く
   toEnd(); // 送った物が見えるように
   act(store.addComment(cur, { id: store.newId(), by: state.me, text, at: Date.now() }));
 });

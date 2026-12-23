@@ -660,6 +660,11 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     await comment(page, '上');
     await page.type('#bk [name=say]', '下');
     assert.equal(await page.$eval('#bk [name=say]', e => e.value), '上\n下');
+    // 「送る」を押したら、入力欄に戻らない（戻るとキーボードがまた開く）
+    await page.tap('#bk .mini');
+    await waitText(page, '#bk .cms', '下');
+    assert.notEqual(await page.evaluate(() => document.activeElement.name), 'say');
+    assert.equal(await page.$eval('#bk [name=say]', e => e.value), '');
     // 低い画面でも、広がるのはチャット欄の中だけ
     await page.setViewport({ width: 375, height: 560, isMobile: true, hasTouch: true });
     await set(page, '#bk [name=say]', '\n'.repeat(9));
