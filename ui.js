@@ -1,5 +1,5 @@
 // 一覧とパンフレットで共有する部品
-import { esc, dateParts, discordText, seal, viewStyle, LIMIT } from './lib.js';
+import { esc, when, dateParts, discordText, seal, viewStyle, LIMIT } from './lib.js';
 import * as store from './store.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -28,17 +28,25 @@ document.addEventListener('close', e => { if (e.target.contains(box)) front().ap
 export const act = promise => promise.then(() => true, () => { toast('保存できませんでした'); return false; });
 
 export const viewOf = t => viewStyle({ x: t.photoX, y: t.photoY, z: t.photoZ });
-export const bg = t => t.photoId
-  ? `<div class="bg" style="${viewOf(t)};--k:${t.photoK}"><img data-photo="${esc(t.photoId)}" alt=""></div>` : '';
+// src は、書く窓の見本だけが持つ（まだ保存していない写真）
+const bg = t => t.photoId && t.src !== ''
+  ? `<div class="bg" style="${viewOf(t)};--k:${t.photoK}"><img ${t.src ? `src="${esc(t.src)}" draggable="false"` : `data-photo="${esc(t.photoId)}"`} alt=""></div>` : '';
 export const wantBtn = t => t.doneOn
   ? `<div class="stampd">済 ${dateParts(t.doneOn).md}</div>`
   : `<button class="want" data-want="${esc(t.id)}" aria-pressed="${t.wants.includes(state.me)}">やりたい！</button>`;
 // 自分が押した券の右上に、自分の名前のはんこ
-export function stamp(t) {
+function stamp(t) {
   if (!t.wants.includes(state.me)) return '';
   const { lines, size } = seal(state.me);
   return `<span class="seal" aria-hidden="true" style="--k:${size.toFixed(3)}"><span>${lines.map(esc).join('<br>')}</span></span>`;
 }
+// 券 1 枚の中身。一覧と、書く窓の「仕上がり」で同じ物を使う
+export const face = t => `<div class="face ${t.photoId ? 'pic' : ''}">${bg(t)}<h2><button class="open" data-open="${esc(t.id)}">${esc(t.title)}</button></h2><div class="orn"><i></i></div>
+<p class="info"><span class="cal ${t.date ? '' : 'no'}">${when(t.date) || 'いつか'}</span>${t.place ? `<span>${esc(t.place)}</span>` : ''}</p>
+<p class="who2"><span>${t.wants.map(esc).join('、') || 'まだいない'}</span></p>${t.doneOn ? '' : stamp(t)}</div>
+<div class="band"><span>${esc(t.by)}からのおさそい</span></div>
+${t.doneOn ? '' : `<div class="tear" title="下まで引いてちぎると「やった！」へ"><div class="cnt">${t.wants.length}<small>人</small></div>${wantBtn(t)}${copyBtn(t)}${stamp(t)}</div>`}`; // はんこは、PC では半券の右上、スマホでは表の右上の方だけを見せる（style.css）。済んだ券は、半券をちぎった後の姿
+
 // 押した直後だけ、ぽんと押す動きを付ける（ほかの人の変更で描き直した時は動かさない）
 let pressed = { id: '', at: 0 };
 export function pon(root, id) {

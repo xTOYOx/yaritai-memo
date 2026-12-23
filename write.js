@@ -2,7 +2,7 @@
 import { PAPER, LIMIT, esc, paperStyle, when, checkInput, packView, viewStyle } from './lib.js';
 import * as store from './store.js';
 import { shrink } from './photo.js';
-import { $, touch, state, toast, act, copyText } from './ui.js';
+import { $, touch, state, toast, act, face, copyText } from './ui.js';
 
 // 窓は開くと最初の入力欄を選ぶが、スマホではキーボードが飛び出すので、見出しを選ばせる
 if (touch) for (const h of document.querySelectorAll('#write h2, #who h2')) { h.tabIndex = -1; h.autofocus = true; }
@@ -10,7 +10,7 @@ if (touch) for (const h of document.querySelectorAll('#write h2, #who h2')) { h.
 const sleep = (ms, value) => new Promise(r => setTimeout(r, ms, value));
 
 /* ---- 書く・編集 ---- */
-const W = $('#write'), form = $('form', W), f = form.elements, save = $('#save'), err = $('#err'), perr = $('#perr');
+const W = $('#write'), form = $('form', W), f = form.elements, save = $('#save'), P = $('#prev'), err = $('#err'), perr = $('#perr');
 $('#papers').innerHTML = Object.entries(PAPER).map(([k, p]) =>
   `<label style="${paperStyle(k)}" title="${p[0]}"><input type="radio" name="col" value="${k}" aria-label="${p[0]}"></label>`).join('');
 
@@ -29,10 +29,22 @@ function prev() {
   f.z.disabled = !pic;
   $('#nopic').disabled = !pic;
   $('#cname').textContent = PAPER[v.col][0];
-  const bg = pic?.url.startsWith('blob:')
-    ? `<div class="bg" style="${viewStyle(v)};--k:${+pic.k}"><img src="${esc(pic.url)}" alt="" draggable="false"></div>` : '';
-  $('#prev').innerHTML = `<div class="tk" style="${paperStyle(v.col)}"><div class="face ${pic ? 'pic' : ''}">${bg}<h2>${esc(v.title || 'ここに題名')}</h2><div class="orn"><i></i></div><p class="info"><span class="cal ${when(v.date) ? '' : 'no'}">${when(v.date) || 'いつか'}</span>${v.place ? `<span>${esc(v.place)}</span>` : ''}</p></div><div class="band"><span>${esc(t ? t.by : state.me)}からのおさそい</span></div><div class="tear"><div class="cnt">${now ? now.wants.length : 1}<small>人</small></div></div></div>`;
+  const card = {
+    id: '', title: v.title || 'ここに題名', date: when(v.date) && v.date, place: v.place, by: t ? t.by : state.me, wants: now ? now.wants : [state.me], doneOn: now?.doneOn,
+    photoId: pic ? 'new' : '', src: pic?.url, photoX: v.x, photoY: v.y, photoZ: v.z, photoK: pic?.k,
+  };
+  P.innerHTML = `<div class="tk ${card.doneOn ? 'torn' : ''}" style="${paperStyle(v.col)}" inert>${face(card)}</div>`;
+  fit();
 }
+// 一覧に並ぶ券と同じ幅で描いてから、枠に収まるように縮める。見た目も縦横の比も本物と同じになる
+function fit() {
+  const el = P.firstElementChild, L = $('#list').clientWidth, gap = 26;
+  const n = Math.max(1, Math.floor((L + gap) / ((el.classList.contains('torn') ? 380 : 560) + gap))); // 一覧に並ぶ列の数（style.css の .tk-list と同じ数）
+  el.style.width = `${(L - gap * (n - 1)) / n}px`;
+  const k = Math.min(P.clientWidth / el.offsetWidth, P.clientHeight / el.offsetHeight);
+  el.style.transform = `translate(${(P.clientWidth - el.offsetWidth * k) / 2}px,${(P.clientHeight - el.offsetHeight * k) / 2}px) scale(${k})`;
+}
+addEventListener('resize', () => { if (W.open) fit(); });
 
 function show(draft, message = '') {
   if (cur && cur !== draft && !cur.saving) release(cur.pic);
@@ -103,16 +115,17 @@ f.pic.addEventListener('change', async () => {
 });
 
 // 仕上がりの写真を、つかんで動かす・2 本の指で広げる・矢印キーで動かす
-const P = $('#prev'), fingers = new Map();
+const fingers = new Map();
 let pinch = 0;
 function look() {
   $('.bg', P).style.cssText = `${viewStyle(read())};--k:${+cur.pic.k}`;
 }
 function move(dx, dy) {
   const box = $('.bg', P), img = $('img', box), w = box.offsetWidth, h = box.offsetHeight;
+  const k = box.getBoundingClientRect().width / w; // 見本は縮めて見せている
   const s = Math.max(w / img.naturalWidth, h / img.naturalHeight) * f.z.value / 100;
   for (const [input, d, spare] of [[f.x, dx, img.naturalWidth * s - w], [f.y, dy, img.naturalHeight * s - h]]) {
-    if (spare > 1) input.value = Math.min(100, Math.max(0, input.value - d / spare * 100)).toFixed(1); // はみ出した分だけ動かせる
+    if (spare > 1) input.value = Math.min(100, Math.max(0, input.value - d / k / spare * 100)).toFixed(1); // はみ出した分だけ動かせる
   }
   look();
 }

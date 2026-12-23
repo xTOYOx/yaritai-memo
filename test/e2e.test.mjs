@@ -720,6 +720,37 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     await closed(page, '#who');
   });
 
+  for (const size of [PC, { ...PHONE, isMobile: true, hasTouch: true }, { width: 800, height: 900 }]) {
+    test(`32 仕上がりは、できあがる券と同じ見た目・同じ比（${size.width}）`, async t => {
+      const room = await makeRoom();
+      const { page } = await user(t, 'ハル', room, size);
+      // 券の中の部品が、券の幅を 1 とした時にどこにあるか
+      const shape = sel => page.$eval(sel, e => {
+        const r = e.getBoundingClientRect();
+        return ['h2', '.info', '.who2', '.band', '.tear', '.cnt', '.want', '.copy', '.bg'].map(s => { const q = e.querySelector(s).getBoundingClientRect(); return [s, ...[q.x - r.x, q.y - r.y, q.width, q.height].map(v => v / r.width)]; }).concat([['card', 0, 0, 1, r.height / r.width]]);
+      });
+      const make = async title => {
+        await openWrite(page);
+        await set(page, '#write [name=title]', title);
+        await set(page, '#write [name=place]', '品川');
+        await choosePhoto(page);
+        await until(page, () => document.querySelector('#prev img').naturalWidth);
+        const box = await page.evaluate(() => { const p = document.querySelector('#prev').getBoundingClientRect(), c = document.querySelector('#prev .tk').getBoundingClientRect(); return [c.left - p.left, c.top - p.top, p.right - c.right, p.bottom - c.bottom]; });
+        assert.ok(box.every(v => v > -1), `枠からはみ出した ${box}`);
+        const want = await shape('#prev .tk');
+        await save(page);
+        await until(page, v => document.querySelector('.tk-list h2')?.textContent === v, title);
+        await shown(page, '.tk-list .bg img');
+        await settle(page);
+        await sleep(250);
+        const got = await shape('.tk-list > .tk');
+        want.forEach((w, i) => w.slice(1).forEach((v, j) => assert.ok(Math.abs(v - got[i][j + 1]) < 0.012, `${title} ${w} / ${got[i]}`)));
+      };
+      await make('二枚目から');
+      await make('とても長い題名のおさそいで、二行にも三行にもなるような物を書いてみた時の券');
+    });
+  }
+
   test('22 ひとことは下が新しく、さかのぼって読んでいる所は動かない', async t => {
     const room = await makeRoom();
     const talk = n => Array.from({ length: n }, (_, i) => ({ id: `c${i}`, by: 'ユイ', text: `その${i}`, at: Date.now() - 1000 * (99 - i) }));
