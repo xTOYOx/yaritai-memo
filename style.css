@@ -448,13 +448,17 @@ body #write .big input{font:700 24px/1.4 var(--title)}
 .seal::before{content:"";position:absolute;inset:calc(var(--d)*.03);border:calc(var(--d)*.014) solid;border-radius:50%}
 .seal span{font:700 calc(var(--d)*var(--k))/1.08 var(--title);text-align:center;white-space:nowrap}
 .face .seal{display:none}
-.tk-list .tear .cnt{align-self:flex-start;margin-left:4px} /* はんこの場所を空けておく。押しても人数は動かない */
+/* 人数は大きく左上に置き、右上ははんこのために空けておく（押しても人数は動かない）。ボタン 2 つは下に寄せる */
+@media(min-width:601px){
+  .tk-list .tear .cnt,.scrap .cnt{align-self:flex-start;margin-left:2px;font-size:68px;line-height:.95;white-space:nowrap}
+  .tk-list .tear .cnt small,.scrap .cnt small{font-size:24px}
+  .tk-list .tear .want,.scrap .want{margin:auto 0 10px}
+}
 .pon{animation:pon .26s cubic-bezier(.3,0,.3,1) both}
 @keyframes pon{from{scale:1.7;opacity:0}60%{scale:.94;opacity:1}}
 @media(max-width:600px){
   .tear .seal{display:none}.face .seal{display:grid;--d:88px;right:1px;top:1px}
   .face.pic .seal{color:#ff9a88} /* 暗くした写真の上でも読める赤 */
-  .tk-list .tear .cnt{align-self:auto;margin-left:0}
 }
 @media(prefers-reduced-motion:reduce){.pon{animation:none}}
 /* 仕上がりの写真を動かす */
