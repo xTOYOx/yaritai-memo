@@ -729,14 +729,18 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
         const r = e.getBoundingClientRect();
         return ['h2', '.info', '.who2', '.band', '.tear', '.cnt', '.want', '.copy', '.bg'].map(s => { const q = e.querySelector(s).getBoundingClientRect(); return [s, ...[q.x - r.x, q.y - r.y, q.width, q.height].map(v => v / r.width)]; }).concat([['card', 0, 0, 1, r.height / r.width]]);
       });
+      const inside = async when => {
+        const box = await page.evaluate(() => { const p = document.querySelector('#prev').getBoundingClientRect(), c = document.querySelector('#prev .tk').getBoundingClientRect(); return [c.left - p.left, c.top - p.top, p.right - c.right, p.bottom - c.bottom]; });
+        assert.ok(box.every(v => v > -1) && Math.min(box[0] + box[2], box[1] + box[3]) < 2, `${when}：枠に合っていない ${box}`);
+      };
       const make = async title => {
         await openWrite(page);
+        await inside('開いた直後');
         await set(page, '#write [name=title]', title);
         await set(page, '#write [name=place]', '品川');
         await choosePhoto(page);
         await until(page, () => document.querySelector('#prev img').naturalWidth);
-        const box = await page.evaluate(() => { const p = document.querySelector('#prev').getBoundingClientRect(), c = document.querySelector('#prev .tk').getBoundingClientRect(); return [c.left - p.left, c.top - p.top, p.right - c.right, p.bottom - c.bottom]; });
-        assert.ok(box.every(v => v > -1), `枠からはみ出した ${box}`);
+        await inside('入力した後');
         const want = await shape('#prev .tk');
         await save(page);
         await until(page, v => document.querySelector('.tk-list h2')?.textContent === v, title);
@@ -748,6 +752,9 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
       };
       await make('二枚目から');
       await make('とても長い題名のおさそいで、二行にも三行にもなるような物を書いてみた時の券');
+      await openBook(page, (await ids(page))[0]);
+      await openEdit(page);
+      await inside('編集を開いた直後');
     });
   }
 

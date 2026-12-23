@@ -59,8 +59,8 @@ function show(draft, message = '') {
   err.textContent = message;
   perr.textContent = '';
   lock();
-  prev();
   W.showModal();
+  prev(); // 見本は枠の幅を測って縮めるので、開いてから
   $('.scroll', W).scrollTop = 0;
 }
 
