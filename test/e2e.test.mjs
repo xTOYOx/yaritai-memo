@@ -758,6 +758,19 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     });
   }
 
+  test('33 見出しの下に、このメモにいる人が出る（自分が先頭、タグは文字のまま）', async t => {
+    const room = await makeRoom();
+    await room.seed('x', { by: 'ユイ', wants: ['ユイ', '<b>x</b>'] });
+    const [a, b] = [(await user(t, 'ハル', room)).page, (await user(t, 'ミナト', room)).page];
+    const who = page => page.$$eval('#people > *', e => e.map(x => x.textContent));
+    await until(a, () => document.querySelectorAll('#people span').length === 3);
+    assert.deepEqual(await who(a), ['なかま 3人', 'ハル', 'ユイ', '<b>x</b>']);
+    await tap(b, `${card('x')} .want`); // 何かした人は、ほかの人の画面にも出る
+    await waitText(a, '#people', 'ミナト');
+    assert.equal((await who(a))[0], 'なかま 4人');
+    assert.equal((await who(b))[1], 'ミナト');
+  });
+
   test('22 ひとことは下が新しく、さかのぼって読んでいる所は動かない', async t => {
     const room = await makeRoom();
     const talk = n => Array.from({ length: n }, (_, i) => ({ id: `c${i}`, by: 'ユイ', text: `その${i}`, at: Date.now() - 1000 * (99 - i) }));

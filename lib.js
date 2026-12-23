@@ -82,6 +82,10 @@ export const discordText = t => [
   t.wants.length && 'やりたい！：' + t.wants.join('、'),
 ].filter(Boolean).join('\n');
 
+// このメモにいる人：自分が先頭、あとは名前が出てきた順（券を書いた・やりたい！を押した・ひとことを書いた）
+export const people = (tickets, me) => [...new Set([me, ...[...tickets].sort((a, b) => a.createdAt - b.createdAt)
+  .flatMap(t => [t.by, ...t.wants, ...t.comments.map(c => c.by)])])].filter(Boolean);
+
 export function sortIds(tickets, tab, sort) {
   const done = tab === 'done';
   const first = sort !== 'hot' ? () => 0

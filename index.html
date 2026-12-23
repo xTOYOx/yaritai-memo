@@ -10,14 +10,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@400;700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=ed00f2f1a4">
+<link rel="stylesheet" href="style.css?v=bc099fc908">
 <!-- 印は tools/stamp.mjs が書く -->
-<script type="importmap">{"imports": {"./app.js": "./app.js?v=ed00f2f1a4", "./book.js": "./book.js?v=ed00f2f1a4", "./config.js": "./config.js?v=ed00f2f1a4", "./lib.js": "./lib.js?v=ed00f2f1a4", "./photo.js": "./photo.js?v=ed00f2f1a4", "./store.js": "./store.js?v=ed00f2f1a4", "./tear.js": "./tear.js?v=ed00f2f1a4", "./ui.js": "./ui.js?v=ed00f2f1a4", "./write.js": "./write.js?v=ed00f2f1a4"}}</script>
+<script type="importmap">{"imports": {"./app.js": "./app.js?v=bc099fc908", "./book.js": "./book.js?v=bc099fc908", "./config.js": "./config.js?v=bc099fc908", "./lib.js": "./lib.js?v=bc099fc908", "./photo.js": "./photo.js?v=bc099fc908", "./store.js": "./store.js?v=bc099fc908", "./tear.js": "./tear.js?v=bc099fc908", "./ui.js": "./ui.js?v=bc099fc908", "./write.js": "./write.js?v=bc099fc908"}}</script>
 </head>
 <body>
 <header class="mast"><div class="mast-in">
   <button class="me" id="me" title="名前を変える"></button>
-  <h1>やりたいことメモ</h1><div class="orn"><i></i></div><p class="lead" id="lead"></p>
+  <h1>やりたいことメモ</h1><div class="orn"><i></i></div><p class="lead" id="lead"></p><p class="people" id="people"></p>
 </div></header>
 <div class="bar"><div class="bar-in">
   <div class="tabs"><button data-tab="todo">やりたい<b id="n1"></b></button><button data-tab="done">やった！<b id="n2"></b></button></div>
@@ -70,6 +70,6 @@ if(!localStorage.getItem('yaritai.room')||!localStorage.getItem('yaritai.me'))do
   <div class="foot"><button type="button" class="btn quiet" data-close>とじる</button><button class="btn" id="rename">名前を変える</button></div>
 </form></dialog>
 <div class="toast" role="status"><span></span><button type="button" hidden>取り消す</button></div>
-<script type="module" src="./app.js?v=ed00f2f1a4"></script>
+<script type="module" src="./app.js?v=bc099fc908"></script>
 </body>
 </html>

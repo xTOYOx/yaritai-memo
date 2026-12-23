@@ -1,5 +1,5 @@
 // 入口・一覧・押した時の振り分け
-import { paperStyle, sortIds, roomId } from './lib.js';
+import { esc, paperStyle, people, sortIds, roomId } from './lib.js';
 import * as store from './store.js';
 import { $, state, toast, face, pon, fillPhotos, toggleWant, copyTicket } from './ui.js';
 import { openBook, refreshBook } from './book.js';
@@ -70,6 +70,8 @@ function render() {
   $('#n1').textContent = loaded ? todo : '';
   $('#n2').textContent = loaded ? all.length - todo : '';
   $('#lead').textContent = loaded ? `${todo}枚のおさそい` : '';
+  const who = loaded ? people(all, state.me) : [];
+  $('#people').innerHTML = who.length ? `<b>なかま ${who.length}人</b>${who.map(n => `<span>${esc(n)}</span>`).join('')}` : '';
   if (!loaded) return list.replaceChildren();
 
   // 見ている間は並びを変えず、新しい券だけ末尾に足す

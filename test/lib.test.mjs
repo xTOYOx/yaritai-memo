@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pbkdf2Sync } from 'node:crypto';
-import { packView, unpackView, seal, PAPER, LIMIT, esc, paperStyle, when, dateParts, today, cleanTicket, discordText, sortIds, checkInput, roomId, scrimK } from '../lib.js';
+import { people, packView, unpackView, seal, PAPER, LIMIT, esc, paperStyle, when, dateParts, today, cleanTicket, discordText, sortIds, checkInput, roomId, scrimK } from '../lib.js';
 
 const ticket = (id, o) => cleanTicket(id, { createdAt: 0, ...o });
 
@@ -15,6 +15,12 @@ test('discordText: 全部ある', () => assert.equal(
   discordText({ title: '夜の水族館に行く', date: '2027-01-17', place: '品川', link: 'https://example.com/aquarium', wants: ['ハル', 'ミナト', 'ユイ'] }),
   '**夜の水族館に行く**\n日にち：1/17(日)　場所：品川\nhttps://example.com/aquarium\nやりたい！：ハル、ミナト、ユイ'));
 test('discordText: 空の項目は行ごと出ない', () => assert.equal(discordText({ title: '闇鍋', date: '', place: '', link: '', wants: [] }), '**闇鍋**'));
+
+test('people: 自分が先頭、あとは出てきた順で、同じ名前は 1 つ', () => {
+  const t = (createdAt, by, wants, says) => ({ createdAt, by, wants, comments: says.map(by => ({ by })) });
+  assert.deepEqual(people([t(2, 'ソラ', ['ハル'], []), t(1, 'ミナト', ['ミナト', 'ユイ'], ['アキ', 'ハル'])], 'ハル'), ['ハル', 'ミナト', 'ユイ', 'アキ', 'ソラ']);
+  assert.deepEqual(people([], 'ハル'), ['ハル']);
+});
 
 test('sortIds hot: 人数の多い順、同じなら新しい順', () => {
   const ts = [ticket('a', { wants: ['1', '2'], createdAt: 1 }), ticket('b', { wants: ['1', '2'], createdAt: 2 }), ticket('c', { wants: ['1', '2', '3'] }),

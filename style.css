@@ -292,6 +292,9 @@ body{--ink:#2d3047;--sub:#565a73;--cream:#fbf3dd;--gold:#efcf80;--main:#2d3047;-
 body .mast h1{font:700 56px/1.2 var(--title);letter-spacing:.06em;color:inherit;white-space:nowrap}
 .mast .orn{width:300px;--pi:currentColor}
 .lead{font:700 17px/1.5 var(--title);letter-spacing:.14em;min-height:1.5em}
+/* このメモにいる人。2 行まで見せて、あふれた分は中で流す */
+.people{display:flex;flex-wrap:wrap;justify-content:center;gap:0 16px;max-width:min(760px,100%);min-height:26px;max-height:52px;overflow-y:auto;font:500 16px/26px var(--body)}
+.people b{color:var(--gold);font:700 15px/26px var(--title);letter-spacing:.06em}
 .me{position:absolute;right:24px;top:20px;min-height:44px;padding:0 4px;font:700 16px/1 var(--title);color:inherit;border-bottom:1px solid currentColor}
 .me::before{content:"なまえ";font-size:13px;margin-right:10px;opacity:.85}
 /* 1 幕：濃紺に金。data-e は下の締め方の違い */
@@ -366,6 +369,7 @@ body #write .big input{font:700 24px/1.4 var(--title)}
   body .mast h1{font-size:33px;letter-spacing:.03em}
   .mast .orn{width:200px}
   .lead{font-size:15px}
+  .people{gap:0 12px;font-size:15px}.people b{font-size:14px}
   .me{top:10px;right:14px}
   .bar-in{gap:0;padding:6px 14px 4px;flex-wrap:wrap}
   .tabs{gap:18px}
