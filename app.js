@@ -85,7 +85,7 @@ function render() {
   const seen = new Set(order);
   order.push(...sortIds(all, state.tab, 'new').filter(id => !seen.has(id)));
   if (!order.length) {
-    const more = state.tab === 'todo' ? '<p>最初の1枚を書きましょう</p><button class="btn" data-write>書く</button>' : '';
+    const more = state.tab === 'todo' ? '<p>最初の1枚を作りましょう</p><button class="btn" data-write>作る</button>' : '';
     list.innerHTML = `<div class="empty"><p>まだ何もありません${more ? '。' : ''}</p>${more}</div>`;
     return;
   }

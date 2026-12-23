@@ -330,6 +330,7 @@ body .mast-in{padding-top:36px;padding-bottom:32px}
 .end{width:220px;margin:56px auto 0;--pi:var(--sub)}
 /* 書く窓：申込用紙 */
 #write{width:min(980px,calc(100vw - 24px));height:min(650px,calc(100dvh - 24px));background:var(--panel);box-shadow:0 40px 80px -20px #000a;border-radius:0}
+.whead h2:focus{outline:0}
 .whead{flex:none;padding:18px 34px 16px;background:var(--ink);color:var(--cream);text-align:center;border-bottom:4px double var(--gold)}
 #write .whead h2{margin:0;font:700 25px/1.4 var(--title);letter-spacing:.08em}
 .two{display:grid;grid-template-columns:1fr 1.06fr;gap:40px;padding:26px 34px 22px}

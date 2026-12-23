@@ -2,7 +2,10 @@
 import { PAPER, LIMIT, esc, paperStyle, when, checkInput, packView, viewStyle } from './lib.js';
 import * as store from './store.js';
 import { shrink } from './photo.js';
-import { $, state, toast, act, copyText } from './ui.js';
+import { $, touch, state, toast, act, copyText } from './ui.js';
+
+// 窓は開くと最初の入力欄を選ぶが、スマホではキーボードが飛び出すので、見出しを選ばせる
+if (touch) for (const h of document.querySelectorAll('#write h2, #who h2')) { h.tabIndex = -1; h.autofocus = true; }
 
 const sleep = (ms, value) => new Promise(r => setTimeout(r, ms, value));
 
@@ -233,8 +236,16 @@ const N = $('#who'), who = $('form', N), nerr = $('.err', N), leave = $('#leave'
 export function openName() {
   who.elements.who.value = state.me;
   nerr.textContent = '';
+  changed();
   N.showModal();
 }
+// 名前を変えた時だけ「名前を変える」を出す。場所は空けておき、ほかのボタンは動かさない
+function changed() {
+  const on = who.elements.who.value.trim() !== state.me;
+  $('#rename').style.visibility = on ? '' : 'hidden';
+  $('[data-close]', N).textContent = on ? 'やめる' : 'とじる';
+}
+who.addEventListener('input', () => { nerr.textContent = ''; changed(); });
 who.addEventListener('submit', e => {
   e.preventDefault();
   if (!N.open) return;

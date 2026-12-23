@@ -1,12 +1,11 @@
 // パンフレット
 import { esc, paperStyle, dateParts, LIMIT } from './lib.js';
 import * as store from './store.js';
-import { $, state, toast, act, viewOf, wantBtn, copyBtn, fillPhotos } from './ui.js';
+import { $, touch, state, toast, act, viewOf, wantBtn, copyBtn, fillPhotos } from './ui.js';
 import { openWrite } from './write.js';
 
 const D = $('#detail'), bk = $('#bk');
 let cur = null;
-const touch = matchMedia('(pointer:coarse)').matches; // スマホは Shift が押しにくいので Enter を改行にする
 const removing = new Set(); // 自分で消している券。「削除されました」を出さない
 
 // 1〜2桁の数字は縦中横。esc の後だと &#39; の 39 まで割れるので、先に分ける
@@ -153,7 +152,7 @@ D.addEventListener('click', e => {
 D.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.target.name !== 'say') return;
   if (e.isComposing || e.keyCode === 229) return e.preventDefault();
-  if (touch || e.shiftKey) { // 改行
+  if (touch || e.shiftKey) { // 改行。スマホは Shift が押しにくいので Enter だけで
     if (e.target.value.split('\n').length < LIMIT.lines) return;
     e.preventDefault();
     return toast(`改行は${LIMIT.lines}行までです`);

@@ -674,6 +674,52 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     await poll(async () => (await room.tickets())[0].comments[0]?.text === '上\n下', '届く');
   });
 
+  test('30 スマホでは、窓を開いただけでは入力欄を選ばない（選ぶとキーボードが出る）。PC はすぐ打てる', async t => {
+    const room = await makeRoom();
+    await room.seed('x');
+    const [a, b] = [(await user(t, 'ハル', room, { ...PHONE, isMobile: true, hasTouch: true })).page, (await user(t, 'ミナト', room)).page];
+    const on = page => page.evaluate(() => document.activeElement.name ?? document.activeElement.tagName);
+    const close = async (page, sel) => { await page.click(`${sel} [data-close]`); await closed(page, sel); };
+    for (const [button, dialog, name] of [['#me', '#who', 'who'], ['#add', '#write', 'title']]) {
+      await a.tap(button);
+      await has(a, `${dialog}[open]`);
+      assert.equal(await on(a), 'H2', dialog);
+      await close(a, dialog);
+      await b.click(button);
+      await has(b, `${dialog}[open]`);
+      assert.equal(await on(b), name, dialog);
+      await close(b, dialog);
+    }
+    await openBook(a, 'x');
+    await a.tap('#bk [data-edit]');
+    await has(a, '#write[open]');
+    assert.equal(await on(a), 'H2', '編集');
+  });
+
+  test('31 名前の窓：変えた時だけ「名前を変える」が出て、ボタンは動かない', async t => {
+    const room = await makeRoom();
+    const { page } = await user(t, 'ハル', room);
+    const look = () => page.$$eval('#who .foot button', a => a.map(e => [e.textContent, getComputedStyle(e).visibility]));
+    const parts = ['#who', '#who [name=who]', '#who .foot button', '#invite', '#leave'];
+    await page.click('#me');
+    await has(page, '#who[open]');
+    const first = await rects(page, parts);
+    assert.deepEqual(await look(), [['とじる', 'visible'], ['名前を変える', 'hidden']]);
+    await page.type('#who [name=who]', 'カ');
+    assert.deepEqual(await look(), [['やめる', 'visible'], ['名前を変える', 'visible']]);
+    assert.deepEqual(await rects(page, parts), first);
+    await set(page, '#who [name=who]', 'ハル'); // 元に戻したら、変えていないのと同じ
+    assert.deepEqual(await look(), [['とじる', 'visible'], ['名前を変える', 'hidden']]);
+    await set(page, '#who [name=who]', 'ハルカ');
+    await page.click('#rename');
+    await closed(page, '#who');
+    await waitText(page, '#me', 'ハルカ');
+    await page.click('#me'); // 開き直すと、新しい名前で「とじる」から
+    assert.deepEqual(await look(), [['とじる', 'visible'], ['名前を変える', 'hidden']]);
+    await page.click('#who [data-close]');
+    await closed(page, '#who');
+  });
+
   test('22 ひとことは下が新しく、さかのぼって読んでいる所は動かない', async t => {
     const room = await makeRoom();
     const talk = n => Array.from({ length: n }, (_, i) => ({ id: `c${i}`, by: 'ユイ', text: `その${i}`, at: Date.now() - 1000 * (99 - i) }));

@@ -3,6 +3,7 @@ import { esc, dateParts, discordText, seal, viewStyle, LIMIT } from './lib.js';
 import * as store from './store.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
+export const touch = matchMedia('(pointer:coarse)').matches; // スマホ・タブレット
 export const state = { room: '', me: '', tickets: new Map(), tab: 'todo', sort: 'hot' };
 
 // いちばん手前の窓（focus のある窓）。body に置くと dialog の下に隠れる
