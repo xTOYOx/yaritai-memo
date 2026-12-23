@@ -48,6 +48,7 @@ async function makeRoom(id = randomBytes(32).toString('hex')) {
     id,
     tickets: () => list('tickets'),
     photos: () => list('photos'),
+    members: () => list('members'),
     // 規則は更新のたびに券全体を調べるので、全項目を正しい型で入れる。後に足した券ほど古い
     async seed(key, over = {}) {
       await put(`rooms/${id}/tickets/${key}`, {
@@ -758,17 +759,32 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     });
   }
 
-  test('33 見出しの下に、このメモにいる人が出る（自分が先頭、タグは文字のまま）', async t => {
+  test('33 なかま：入っただけの人も一覧に出て、名前を変えると替わり、出ると消える', async t => {
     const room = await makeRoom();
-    await room.seed('x', { by: 'ユイ', wants: ['ユイ', '<b>x</b>'] });
-    const [a, b] = [(await user(t, 'ハル', room)).page, (await user(t, 'ミナト', room)).page];
-    const who = page => page.$$eval('#people > *', e => e.map(x => x.textContent));
-    await until(a, () => document.querySelectorAll('#people span').length === 3);
-    assert.deepEqual(await who(a), ['なかま 3人', 'ハル', 'ユイ', '<b>x</b>']);
-    await tap(b, `${card('x')} .want`); // 何かした人は、ほかの人の画面にも出る
-    await waitText(a, '#people', 'ミナト');
-    assert.equal((await who(a))[0], 'なかま 4人');
-    assert.equal((await who(b))[1], 'ミナト');
+    await room.seed('x', { by: 'ユイ', wants: ['ユイ', '<b>x</b>'] }); // 券にだけ名前がある人
+    const { page: a } = await user(t, 'ハル', room);
+    const { page: b } = await user(t, 'ミナト', room);
+    await waitText(a, '#mates', '4人');
+    const list = page => page.$$eval('#crewlist li', e => e.map(x => x.textContent));
+    await a.click('#mates');
+    await has(a, '#crew[open]');
+    assert.deepEqual(await list(a), ['ハルあなた', 'ミナト', 'ユイ', '<b>x</b>']);
+    const parts = ['#crew', '#crew .whead', '#crew .foot button'], first = await rects(a, parts);
+    // 開いたままでも、入れ替わりが届く
+    await b.click('#me');
+    await set(b, '#who [name=who]', 'ソラ');
+    await b.click('#rename');
+    await until(a, () => /ソラ/.test(document.querySelector('#crewlist').textContent));
+    assert.deepEqual((await list(a)).sort(), ['<b>x</b>', 'ソラ', 'ハルあなた', 'ユイ'].sort());
+    // 名前を変えても 1 台で 1 人のまま
+    assert.equal((await room.members()).length, 2);
+    await b.click('#me');
+    await b.click('#leave');
+    await poll(async () => !(await room.members()).some(m => m.name === 'ソラ'), '出た人が消える');
+    await until(a, () => !/ソラ/.test(document.querySelector('#crewlist').textContent));
+    assert.deepEqual(await rects(a, parts), first);
+    await a.click('#crew [data-close]');
+    await closed(a, '#crew');
   });
 
   test('22 ひとことは下が新しく、さかのぼって読んでいる所は動かない', async t => {

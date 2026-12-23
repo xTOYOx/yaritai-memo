@@ -136,3 +136,16 @@ test('photos: 番号が違う置き場所は使えない', async () => {
   await ok(photos().doc('p').get());
   await ok(photos().doc('p').delete());
 });
+
+test('members: 名前だけを、番号が合っている置き場所にだけ書ける', async () => {
+  const crew = (room = ROOM) => db.collection(`rooms/${room}/members`);
+  const ref = crew().doc('phone');
+  await ok(ref.set({ name: 'ハル' }));
+  await ok(ref.set({ name: 'ソラ' }));
+  await ok(crew().get());
+  for (const bad of [{}, { name: '' }, { name: 'あ'.repeat(13) }, { name: 1 }, { name: 'ハル', more: 1 }]) await ng(ref.set(bad));
+  await ng(crew().doc('x'.repeat(41)).set({ name: 'ハル' }));
+  await ok(ref.delete());
+  await ng(crew(NONE).get());
+  await ng(crew(NONE).doc('phone').set({ name: 'ハル' }));
+});

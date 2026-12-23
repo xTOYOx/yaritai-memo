@@ -10,14 +10,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@400;700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=bc099fc908">
+<link rel="stylesheet" href="style.css?v=642c3d9942">
 <!-- 印は tools/stamp.mjs が書く -->
-<script type="importmap">{"imports": {"./app.js": "./app.js?v=bc099fc908", "./book.js": "./book.js?v=bc099fc908", "./config.js": "./config.js?v=bc099fc908", "./lib.js": "./lib.js?v=bc099fc908", "./photo.js": "./photo.js?v=bc099fc908", "./store.js": "./store.js?v=bc099fc908", "./tear.js": "./tear.js?v=bc099fc908", "./ui.js": "./ui.js?v=bc099fc908", "./write.js": "./write.js?v=bc099fc908"}}</script>
+<script type="importmap">{"imports": {"./app.js": "./app.js?v=642c3d9942", "./book.js": "./book.js?v=642c3d9942", "./config.js": "./config.js?v=642c3d9942", "./lib.js": "./lib.js?v=642c3d9942", "./photo.js": "./photo.js?v=642c3d9942", "./store.js": "./store.js?v=642c3d9942", "./tear.js": "./tear.js?v=642c3d9942", "./ui.js": "./ui.js?v=642c3d9942", "./write.js": "./write.js?v=642c3d9942"}}</script>
 </head>
 <body>
 <header class="mast"><div class="mast-in">
-  <button class="me" id="me" title="名前を変える"></button>
-  <h1>やりたいことメモ</h1><div class="orn"><i></i></div><p class="lead" id="lead"></p><p class="people" id="people"></p>
+  <div class="corner"><button class="me" id="mates" title="なかまの一覧を見る"></button><button class="me" id="me" title="名前を変える"></button></div>
+  <h1>やりたいことメモ</h1><div class="orn"><i></i></div><p class="lead" id="lead"></p>
 </div></header>
 <div class="bar"><div class="bar-in">
   <div class="tabs"><button data-tab="todo">やりたい<b id="n1"></b></button><button data-tab="done">やった！<b id="n2"></b></button></div>
@@ -59,6 +59,11 @@
 <script>/* app.js を読むまで一覧が先に見えないように、初めての人には入口を出しておく */
 if(!localStorage.getItem('yaritai.room')||!localStorage.getItem('yaritai.me'))document.getElementById('gate').hidden=false</script>
 <dialog id="detail" aria-labelledby="dt"><div id="bk"></div></dialog>
+<dialog id="crew" class="small" aria-labelledby="crt"><div class="shell">
+  <div class="whead"><h2 id="crt">なかま</h2></div>
+  <ul class="scroll" id="crewlist"></ul>
+  <div class="foot"><button type="button" class="btn quiet" data-close>とじる</button></div>
+</div></dialog>
 <dialog id="who" class="small" aria-labelledby="wht"><form method="dialog" novalidate>
   <div class="whead"><h2 id="wht">名前と招待</h2></div>
   <div class="scroll"><label>名前<input name="who" maxlength="12" autocomplete="off"></label>
@@ -70,6 +75,6 @@ if(!localStorage.getItem('yaritai.room')||!localStorage.getItem('yaritai.me'))do
   <div class="foot"><button type="button" class="btn quiet" data-close>とじる</button><button class="btn" id="rename">名前を変える</button></div>
 </form></dialog>
 <div class="toast" role="status"><span></span><button type="button" hidden>取り消す</button></div>
-<script type="module" src="./app.js?v=bc099fc908"></script>
+<script type="module" src="./app.js?v=642c3d9942"></script>
 </body>
 </html>

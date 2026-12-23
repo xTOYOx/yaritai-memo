@@ -281,7 +281,7 @@ leave.addEventListener('click', async () => {
   leave.disabled = true;
   localStorage.removeItem('yaritai.room');
   localStorage.removeItem('yaritai.me');
-  await Promise.race([store.leave().catch(() => {}), sleep(3000)]);
+  await Promise.race([store.leave(localStorage.getItem('yaritai.id')).catch(() => {}), sleep(3000)]);
   location.reload();
 });
 

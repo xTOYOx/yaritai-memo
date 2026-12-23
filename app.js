@@ -70,8 +70,10 @@ function render() {
   $('#n1').textContent = loaded ? todo : '';
   $('#n2').textContent = loaded ? all.length - todo : '';
   $('#lead').textContent = loaded ? `${todo}枚のおさそい` : '';
-  const who = loaded ? people(all, state.me) : [];
-  $('#people').innerHTML = who.length ? `<b>なかま ${who.length}人</b>${who.map(n => `<span>${esc(n)}</span>`).join('')}` : '';
+  const crew = loaded ? people(all, state.me, members.values()) : [];
+  $('#mates').textContent = loaded ? `${crew.length}人` : '';
+  $('#crt').textContent = `なかま ${crew.length}人`;
+  $('#crewlist').innerHTML = crew.map((n, i) => `<li>${esc(n)}${i ? '' : '<small>あなた</small>'}</li>`).join('');
   if (!loaded) return list.replaceChildren();
 
   // 見ている間は並びを変えず、新しい券だけ末尾に足す
@@ -120,13 +122,24 @@ document.addEventListener('wrote', e => {
   state.sort = 'new';
   if (!showWrote()) reorder();
 });
-document.addEventListener('renamed', render); // 名前の窓が state.me を替えた後
+document.addEventListener('renamed', () => { enroll(); render(); }); // 名前の窓が state.me を替えた後
 
 // 押している間に描き直すとボタンが入れ替わり、その押しが消える。離すまで待つ
 let pressed = 0, late = null;
 const flush = () => { clearTimeout(pressed); pressed = 0; late?.(); late = null; };
 addEventListener('pointerdown', () => { clearTimeout(pressed); pressed = setTimeout(flush, 1500); }, true); // 離した知らせが来ない時の保険
 for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => setTimeout(flush, 60), true); // click は離した後に来る
+
+/* ---- なかま ---- */
+let members = new Map(), sent = null; // 端末ごとの番号 → 名前、最後に送った名前
+// 入った人として記録する。名前が合っている時は書かない。断られた時に送り続けないよう、同じ名前は 1 回だけ
+function enroll() {
+  const id = localStorage.getItem('yaritai.id') ?? store.newId();
+  localStorage.setItem('yaritai.id', id);
+  if (members.get(id) === state.me || sent === state.me) return;
+  sent = state.me;
+  store.join(id, state.me);
+}
 
 /* ---- 入口 ---- */
 const gate = $('#gate'), form = $('form', gate), enter = $('button', form);
@@ -162,7 +175,7 @@ function open(room, me) {
     if (!(wrote && showWrote())) first ? reorder() : render();
     refreshBook();
   };
-  stop = store.openRoom(room, (...news) => {
+  const tickets = store.openRoom(room, (...news) => {
     if (pressed) late = () => show(...news); else show(...news);
   }, error => {
     if (error.code !== 'permission-denied') return toast('読み込めませんでした');
@@ -177,6 +190,8 @@ function open(room, me) {
     render();
     showGate('合言葉をもう一度入れてください');
   });
+  const crew = store.openMembers(now => { members = now; enroll(); render(); });
+  stop = () => { tickets(); crew(); members = new Map(); sent = null; };
 }
 
 form.addEventListener('submit', async e => {
@@ -221,6 +236,7 @@ document.addEventListener('click', e => {
   else if (k.open) openBook(k.open);
   else if (b.id === 'add' || 'write' in k) openWrite();
   else if (b.id === 'me') openName();
+  else if (b.id === 'mates') $('#crew').showModal();
   else if ('close' in k) b.closest('dialog').close();
 });
 // 券のどこを押しても開く（ボタンの上は除く）。文字を選んでいるときは開かない

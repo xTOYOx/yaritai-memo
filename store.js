@@ -2,7 +2,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebas
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
   connectFirestoreEmulator, terminate, clearIndexedDbPersistence,
-  collection, doc, onSnapshot, getDocFromCache, getDocFromServer, updateDoc, writeBatch,
+  collection, doc, onSnapshot, getDocFromCache, getDocFromServer, setDoc, deleteDoc, updateDoc, writeBatch,
   arrayUnion, arrayRemove, serverTimestamp, Timestamp, Bytes,
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 import config from './config.js';
@@ -116,7 +116,14 @@ export async function remove(ticket) {
   };
 }
 
-export async function leave() {
+// なかま。ルールが古くて断られる間は、券に出てくる名前だけで足りるので、だまって何もしない
+const memberRef = id => doc(db, 'rooms', room, 'members', id);
+export const openMembers = onMembers => onSnapshot(collection(db, 'rooms', room, 'members'),
+  snap => onMembers(new Map(snap.docs.map(d => [d.id, d.data().name]).filter(([, name]) => typeof name === 'string'))), () => {});
+export const join = (id, name) => setDoc(memberRef(id), { name }).catch(() => {});
+
+export async function leave(id) {
+  if (id) await limit(deleteDoc(memberRef(id)).catch(() => {}), 1000);
   await terminate(db);
   // 別のタブが開いていると消せないが、出る操作は止めない
   await clearIndexedDbPersistence(db).catch(() => {});

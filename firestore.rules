@@ -53,6 +53,14 @@ service cloud.firestore {
           && commentOk(request.resource.data.comments, resource.data.comments);
       }
 
+      // なかま。1 台につき 1 件で、名前だけを持つ
+      match /members/{id} {
+        allow read, delete: if open(room);
+        allow create, update: if open(room) && id.size() <= 40
+          && request.resource.data.keys().hasOnly(['name']) && request.resource.data.keys().hasAll(['name'])
+          && text(request.resource.data.name, 1, 12);
+      }
+
       match /photos/{id} {
         allow get, delete: if open(room);
         allow create: if open(room)
