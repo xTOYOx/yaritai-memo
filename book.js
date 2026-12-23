@@ -31,9 +31,9 @@ const clock = at => {
   const d = new Date(at), time = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
   return d.toDateString() === new Date().toDateString() ? time : `${d.getMonth() + 1}/${d.getDate()} ${time}`;
 };
-const comments = t => t.comments.map((c, i, all) => {
-  const mine = c.by === state.me, cont = all[i - 1]?.by === c.by;
-  return `<div class="msg${mine ? ' mine' : ''}${cont ? ' cont' : ''}">${mine || cont ? '' : `<b>${esc(c.by)}</b>`}<p>${esc(c.text)}</p><small>${clock(c.at)}${mine ? `<button class="del" data-drop="${esc(c.id)}" aria-label="このひとことを消す">消す</button>` : ''}</small></div>`;
+const comments = t => t.comments.map(c => {
+  const mine = c.by === state.me;
+  return `<div class="msg${mine ? ' mine' : ''}"><b>${esc(c.by)}</b><p>${esc(c.text)}</p><small>${clock(c.at)}${mine ? `<button class="del" data-drop="${esc(c.id)}" aria-label="このひとことを消す">消す</button>` : ''}</small></div>`;
 }).join('') || '<p class="none">まだありません<br>最初のひとことをどうぞ</p>';
 const atEnd = () => { const c = $('.cms', bk); return c.scrollHeight - c.scrollTop - c.clientHeight < 40; };
 const toEnd = () => { const c = $('.cms', bk); c.scrollTop = c.scrollHeight; };

@@ -509,7 +509,7 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
       assert.equal(await text(page, '#bk h2'), evil);
       assert.equal(await text(page, '#bk .where'), evil);
       assert.equal(await text(page, '#bk .msg p'), evil);
-      if (page === b) assert.equal(await text(page, '#bk .msg b'), name); // 自分のひとことには名前を出さない
+      assert.equal(await text(page, '#bk .msg b'), name); // 送り主は、自分の分にも出す
       assert.equal(await text(page, '#bk .cast span'), name);
       assert.equal(await text(page, `${card(id)} .who2 span`), name);
     }
