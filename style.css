@@ -91,13 +91,13 @@ body .tk{--p:var(--by)}
 .cnt small{font-size:19px;margin-left:3px}
 .tear .want,.tear .copy{width:100%;padding:0;font-size:15px;min-height:46px;border-radius:3px}
 .tear .want{position:relative;box-shadow:inset 0 0 0 1.5px var(--pi)}
-.tear .want[aria-pressed=true]{color:var(--mark);box-shadow:inset 0 0 0 1.5px var(--mark),inset 0 0 0 4px var(--p),inset 0 0 0 5px var(--mark)}
-.tear .want[aria-pressed=true]::before{content:"✓";position:absolute;left:13px}
 .tear .copy{background:var(--pi);color:var(--p)}
 body input{background:var(--ground)}
 /* ---- 背景の写真。券の左側いっぱいに敷き、半券は紙のまま ---- */
 .bg{position:absolute;inset:-9px;z-index:-1;overflow:hidden;background:var(--p)}
-.bg img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% var(--y,50%)}
+.bg img{display:block;width:100%;height:100%;object-fit:cover}
+/* 写真の見せ方。左右 --x・上下 --y・大きさ --z */
+.bg img,.shot img{object-position:var(--x,50%) var(--y,50%);transform-origin:var(--x,50%) var(--y,50%);transform:scale(var(--z,1))}
 .face{isolation:isolate}
 /* 1 そのまま：写真の明るさから決めた濃さ(--k)で暗くし、文字と枠を紙の色にする */
 body .face.pic{--pi:color-mix(in srgb,var(--paper) 30%,#fff);--p:#14110b;color:var(--pi);--focus:#fff}
@@ -151,10 +151,10 @@ input[type=range]{min-height:36px;padding:0;border:0;background:none!important;a
 .cover h2{font:700 30px/1.45 var(--title);overflow-wrap:anywhere;word-break:auto-phrase;text-wrap:balance}
 /* 写真あり：上は端まで写真、下に題名 */
 .cover.ph{justify-content:flex-start}
-.shot{width:100%;height:62%;flex:none;padding:0;cursor:zoom-out;background:#0006}
+.shot{overflow:hidden;width:100%;height:62%;flex:none;padding:0;cursor:zoom-out;background:#0006}
 .shot img{display:block;width:100%;height:100%;object-fit:cover}
 .shot.whole{cursor:zoom-in}
-.shot.whole img{object-fit:contain}
+.shot.whole img{object-fit:contain;transform:none}
 .shot:focus-visible{outline-offset:-4px;outline-color:var(--p)}
 .cover.ph .ttl{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;padding:8px 40px 0}
 .cover.ph .ops{margin-bottom:14px}
@@ -224,8 +224,6 @@ body .say textarea{flex:1;margin:0;min-width:0;height:46px;min-height:46px;paddi
 .tear2 .want,.tear2 .copy{position:relative;width:auto;min-height:50px;padding:0;border-radius:3px;font-size:15px}
 .tear2 .want{box-shadow:inset 0 0 0 1.5px var(--pi)}
 .tear2 .copy{background:var(--pi);color:var(--p)}
-.tear2 .want[aria-pressed=true]{color:var(--mark);box-shadow:inset 0 0 0 1.5px var(--mark),inset 0 0 0 4px var(--p),inset 0 0 0 5px var(--mark)}
-.tear2 .want[aria-pressed=true]::before{content:"✓";position:absolute;left:10px}
 .opening{animation:slide .7s cubic-bezier(.2,.7,.2,1) both}
 .opening .leaf{animation:unfold .7s cubic-bezier(.3,.6,.2,1) both}
 @keyframes slide{from{transform:translateX(-25%) scale(.86);opacity:0}25%{opacity:1}}
@@ -262,7 +260,6 @@ body .say textarea{flex:1;margin:0;min-width:0;height:46px;min-height:46px;paddi
   .who{margin-top:5px;font-size:15px}
   .tear2{padding:11px 14px;gap:8px;grid-template-columns:1fr 1.25fr .62fr}
   .tear2 .want,.tear2 .copy{font-size:14px}
-  .tear2 .want[aria-pressed=true]{padding-left:14px}
   .opening{animation:flyer .4s cubic-bezier(.2,.7,.2,1) both}
   .opening .leaf{animation:none}
 }
@@ -281,7 +278,7 @@ body .say textarea{flex:1;margin:0;min-width:0;height:46px;min-height:46px;paddi
   .tear::before{left:0;right:0;top:-3px;bottom:auto;width:auto;height:6px;background-size:10px 6px}
   .cnt{font-size:32px;flex:none;width:54px;text-align:center;white-space:nowrap}
   .cnt small{font-size:16px}
-  .tear .want{width:auto;flex:none;padding:0 12px 0 32px}
+  .tear .want{width:auto;flex:none;padding:0 22px}
   .tear .copy{width:auto;flex:1;font-size:14px}
 }
 /* ================= 券のまわり ================= */
@@ -440,6 +437,22 @@ body #write .big input{font:700 24px/1.4 var(--title)}
 .tear2 .stampd{min-height:50px}
 /* 書く窓の誤りの文は、窓が全幅に満たないと 2 行になるので先に取る */
 @media(max-width:1003px){#write .err{height:48px}}
+/* 自分の名前のはんこ。ボタンの字のかわりに、人数やコピーに少しかぶさる大きさで押す */
+.want[aria-pressed=true]{color:#0000;box-shadow:none!important}
+.seal{--d:132px;position:absolute;z-index:2;left:50%;top:50%;width:var(--d);height:var(--d);translate:-50% -50%;rotate:-13deg;display:grid;place-items:center;pointer-events:none;color:var(--mark);border:calc(var(--d)*.042) solid;border-radius:50%;opacity:.93;
+  /* インクのかすれ */
+  mask:radial-gradient(9px 5px at 22% 71%,#0006,#000),radial-gradient(12px 4px at 78% 30%,#0007,#000),radial-gradient(5px 8px at 60% 88%,#0005,#000);mask-composite:intersect}
+.seal::before{content:"";position:absolute;inset:calc(var(--d)*.03);border:calc(var(--d)*.014) solid;border-radius:50%}
+.seal span{font:700 calc(var(--d)*var(--k))/1.08 var(--title);text-align:center;white-space:nowrap}
+.tear2 .seal{--d:84px}
+.pon{animation:pon .26s cubic-bezier(.3,0,.3,1) both}
+@keyframes pon{from{scale:1.7;opacity:0}60%{scale:.94;opacity:1}}
+@media(max-width:600px){.seal{--d:84px}.tear2 .seal{--d:70px}}
+@media(prefers-reduced-motion:reduce){.pon{animation:none}}
+/* 仕上がりの写真を動かす */
+#prev:has(.bg){cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#prev:has(.bg):active{cursor:grabbing}#prev:has(.bg) *{cursor:inherit}
+.hint{margin:4px 0 0;font-size:14px;color:var(--sub)}
 /* ---- 半券をちぎる ---- */
 body{overflow-x:clip} /* めくれた半券で横に動かないように。切るのは画面の端だけ */
 /* 半券をちぎった後の券。「やった！」に並ぶ */

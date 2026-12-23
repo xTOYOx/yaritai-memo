@@ -1,7 +1,7 @@
 // パンフレット
 import { esc, paperStyle, dateParts, LIMIT } from './lib.js';
 import * as store from './store.js';
-import { $, state, toast, act, wantBtn, copyBtn, fillPhotos } from './ui.js';
+import { $, state, toast, act, viewOf, wantBtn, copyBtn, pon, fillPhotos } from './ui.js';
 import { openWrite } from './write.js';
 
 const D = $('#detail'), bk = $('#bk');
@@ -16,7 +16,7 @@ const host = u => { try { return new URL(u).host; } catch { return u; } };
 const leaf = t => {
   const L = t.title.length > 20 ? 'long' : t.title.length > 9 ? 'mid' : '';
   return `<section class="pg cover ${t.photoId ? 'ph' : 'tx'}">${t.photoId
-    ? `<button class="shot" data-fit aria-label="写真の全体を見る"><img data-photo="${esc(t.photoId)}" style="object-position:50% ${t.photoY}%" alt=""></button>`
+    ? `<button class="shot" data-fit aria-label="写真の全体を見る"><img data-photo="${esc(t.photoId)}" style="${viewOf(t)}" alt=""></button>`
     : '<div class="frm"></div>'}
 <div class="ttl"><h2 id="dt" class="${L}">${t.photoId ? esc(t.title) : tcy(t.title)}</h2><div class="orn"><i></i></div><p class="from">${esc(t.by)}からのおさそい</p></div>
 <p class="ops">${t.doneOn ? '<button data-done>やりたいに戻す</button>' : ''}<button data-edit>編集</button><button data-del>削除</button></p></section>
@@ -78,6 +78,7 @@ function paint(t) {
   const tear = $('.tear2', bk), want = wantBtn(t);
   if (tear.html !== want) {
     tear.firstElementChild.outerHTML = tear.html = want;
+    pon(tear, t.id);
   }
 
   if (typing) book.scrollTop += typing.getBoundingClientRect().top - top; // 動くのは小さいスマホだけ

@@ -864,6 +864,73 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), PHONE.width);
   });
 
+  test('28 やりたい！を押すと自分の名前のはんこが付き、ほかの物は動かない。もう一度押すと消える', async t => {
+    const room = await makeRoom();
+    await room.seed('x');
+    const [a, b] = [(await user(t, 'ハル', room)).page, (await user(t, 'ミナト', room)).page];
+    const parts = [card('x'), `${card('x')} .want`, `${card('x')} .cnt`, `${card('x')} .copy`];
+    const before = await rects(a, parts);
+    await tap(a, `${card('x')} .want`);
+    await waitText(a, `${card('x')} .seal`, 'ハル');
+    await a.mouse.move(5, 5);
+    await until(a, () => !document.querySelector('.tk:hover'));
+    await sleep(250);
+    assert.deepEqual(await rects(a, parts), before);
+    await waitText(b, `${card('x')} .cnt`, '2');
+    assert.equal(await b.$(`${card('x')} .seal`), null, '人のはんこは出ない');
+    await openBook(a, 'x');
+    await waitText(a, '#bk .seal', 'ハル');
+    await closeBook(a);
+    // はんこがかぶさっていても、コピーのボタンは端まで押せる
+    assert.ok(await a.$eval(`${card('x')} .copy`, e => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + 3) === e; }));
+    await tap(a, `${card('x')} .want`);
+    await gone(a, `${card('x')} .seal`);
+  });
+  test('29 写真をつかんで動かし、大きさを変えると、ほかの人にも同じ見え方で出る', async t => {
+    const room = await makeRoom();
+    const [a, b] = [(await user(t, 'ハル', room)).page, (await user(t, 'ミナト', room)).page];
+    await openWrite(a);
+    await a.type('#write [name=title]', '写真の券');
+    await choosePhoto(a);
+    await until(a, () => document.querySelector('#prev img').naturalWidth);
+    const view = (page, sel) => page.$eval(sel, e => ['--x', '--y', '--z'].map(k => parseFloat(getComputedStyle(e).getPropertyValue(k))));
+    assert.deepEqual(await view(a, '#prev .bg img'), [50, 50, 1]);
+    await a.$eval('#write [name=z]', e => { e.value = 200; e.dispatchEvent(new Event('input', { bubbles: true })); });
+    const spot = () => a.$eval('#prev .bg img', e => { const r = e.getBoundingClientRect(); return [r.x, r.y]; });
+    await a.$eval('#prev', e => e.scrollIntoView({ block: 'center' }));
+    const p = await (await a.$('#prev .face')).clickablePoint(), from = await spot();
+    await a.mouse.move(p.x, p.y);
+    await a.mouse.down();
+    await a.mouse.move(p.x + 30, p.y - 20, { steps: 5 });
+    await a.mouse.up();
+    const set = await view(a, '#prev .bg img'), to = await spot();
+    assert.ok(set[0] < 50 && set[1] > 50 && set[2] === 2, String(set));
+    assert.ok(from[0] !== to[0]);
+    await a.mouse.move(p.x + 90, p.y - 90); // 離した後は付いてこない
+    assert.deepEqual(await view(a, '#prev .bg img'), set);
+    await a.focus('#prev');
+    await a.keyboard.press('ArrowRight');
+    const last = await view(a, '#prev .bg img');
+    assert.ok(last[0] < set[0]);
+    await save(a);
+    await shown(b, '.tk-list .bg img');
+    const near = (got, want) => got.forEach((v, i) => assert.ok(Math.abs(v - want[i]) < 0.15, `${got} / ${want}`));
+    near(await view(b, '.tk-list .bg img'), last);
+    const [id] = await ids(b);
+    await openBook(b, id);
+    near(await view(b, '#bk .shot img'), last);
+    // ほかの項目だけ直しても、位置は変わらない
+    const [was] = await room.tickets();
+    await b.click('#bk [data-edit]');
+    await has(b, '#write[open]');
+    await b.type('#write [name=place]', '海');
+    await save(b);
+    await poll(async () => (await room.tickets())[0].place === '海', '直しが届く');
+    assert.equal((await room.tickets())[0].photoY, was.photoY);
+    // 広げても画面は横に伸びない
+    assert.equal(await b.evaluate(() => document.documentElement.scrollWidth), PC.width);
+  });
+
   test('13 コピーした文が設計書の形', async t => {
     const room = await makeRoom();
     const full = await room.seed('full', {
@@ -918,7 +985,7 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
       const page = (await user(t, 'ハル', room, size)).page;
       await openWrite(page);
       const parts = ['#write', '#write .whead', '#write [name=title]', '#write [name=date]', '#write [name=place]', '#write [name=link]',
-        '#papers', '#prev', '.photo', '#write [name=y]', '#write .foot', '#write .foot button', '#err', '#perr'];
+        '#papers', '#prev', '.photo', '#write [name=z]', '#write .foot', '#write .foot button', '#err', '#perr'];
       const measure = () => rects(page, parts, '#write .scroll');
       const first = await measure();
       const same = async what => assert.deepEqual(await measure(), first, `${what}の後`);

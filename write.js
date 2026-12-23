@@ -1,5 +1,5 @@
 // 書く・編集の窓、名前の窓
-import { PAPER, LIMIT, esc, paperStyle, when, checkInput } from './lib.js';
+import { PAPER, LIMIT, esc, paperStyle, when, checkInput, packView, viewStyle } from './lib.js';
 import * as store from './store.js';
 import { shrink } from './photo.js';
 import { $, state, toast, act, copyText } from './ui.js';
@@ -14,7 +14,7 @@ $('#papers').innerHTML = Object.entries(PAPER).map(([k, p]) =>
 // 窓 1 回ぶんの内容。閉じた後で断られても開き直せるように、窓の部品とは別に持つ
 let cur;
 const held = []; // ほかの窓が閉じるのを待っている内容
-const NAMES = ['title', 'date', 'place', 'link', 'col', 'y'];
+const NAMES = ['title', 'date', 'place', 'link', 'col', 'x', 'y', 'z'];
 const read = () => Object.fromEntries(NAMES.map(n => [n, f[n].value.trim()]));
 // 自分で作った URL（bytes を持つ物）だけ捨てる。store.photo の URL は使い回される
 const release = pic => { if (pic?.bytes) URL.revokeObjectURL(pic.url); };
@@ -23,11 +23,11 @@ const lock = () => { save.disabled = cur.saving || cur.loading > 0; };
 function prev() {
   const v = read(), { ticket: t, pic } = cur;
   const now = t && (state.tickets.get(t.id) ?? t);
-  f.y.disabled = !pic;
+  f.z.disabled = !pic;
   $('#nopic').disabled = !pic;
   $('#cname').textContent = PAPER[v.col][0];
   const bg = pic?.url.startsWith('blob:')
-    ? `<div class="bg" style="--y:${+v.y}%;--k:${+pic.k}"><img src="${esc(pic.url)}" alt=""></div>` : '';
+    ? `<div class="bg" style="${viewStyle(v)};--k:${+pic.k}"><img src="${esc(pic.url)}" alt="" draggable="false"></div>` : '';
   $('#prev').innerHTML = `<div class="tk" style="${paperStyle(v.col)}"><div class="face ${pic ? 'pic' : ''}">${bg}<h2>${esc(v.title || 'ここに題名')}</h2><div class="orn"><i></i></div><p class="info"><span class="cal ${when(v.date) ? '' : 'no'}">${when(v.date) || 'いつか'}</span>${v.place ? `<span>${esc(v.place)}</span>` : ''}</p></div><div class="band"><span>${esc(t ? t.by : state.me)}からのおさそい</span></div><div class="tear"><div class="cnt">${now ? now.wants.length : 1}<small>人</small></div></div></div>`;
 }
 
@@ -54,8 +54,8 @@ export function openWrite(ticket) {
   const draft = {
     ticket, saving: false, loading: 0, seq: 0, swapped: false, pic: null,
     values: ticket
-      ? { title: ticket.title, date: ticket.date, place: ticket.place, link: ticket.link, col: ticket.color, y: ticket.photoY }
-      : { title: '', date: '', place: '', link: '', col: Object.hasOwn(PAPER, color) ? color : 'sky', y: 50 },
+      ? { title: ticket.title, date: ticket.date, place: ticket.place, link: ticket.link, col: ticket.color, x: ticket.photoX, y: ticket.photoY, z: ticket.photoZ }
+      : { title: '', date: '', place: '', link: '', col: Object.hasOwn(PAPER, color) ? color : 'sky', x: 50, y: 50, z: 100 },
   };
   if (ticket?.photoId) {
     const pic = draft.pic = { url: '', k: ticket.photoK };
@@ -93,8 +93,48 @@ f.pic.addEventListener('change', async () => {
   release(draft.pic);
   draft.pic = pic;
   draft.swapped = true;
+  f.x.value = 50;
   f.y.value = 50;
+  f.z.value = 100;
   prev();
+});
+
+// 仕上がりの写真を、つかんで動かす・2 本の指で広げる・矢印キーで動かす
+const P = $('#prev'), fingers = new Map();
+let pinch = 0;
+function look() {
+  $('.bg', P).style.cssText = `${viewStyle(read())};--k:${+cur.pic.k}`;
+}
+function move(dx, dy) {
+  const box = $('.bg', P), img = $('img', box), w = box.offsetWidth, h = box.offsetHeight;
+  const s = Math.max(w / img.naturalWidth, h / img.naturalHeight) * f.z.value / 100;
+  for (const [input, d, spare] of [[f.x, dx, img.naturalWidth * s - w], [f.y, dy, img.naturalHeight * s - h]]) {
+    if (spare > 1) input.value = Math.min(100, Math.max(0, input.value - d / spare * 100)).toFixed(1); // はみ出した分だけ動かせる
+  }
+  look();
+}
+P.addEventListener('pointerdown', e => {
+  if (e.button || !$('.bg', P)) return;
+  P.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+});
+P.addEventListener('pointermove', e => {
+  const was = fingers.get(e.pointerId);
+  if (!was || !$('.bg', P)) return;
+  const wide = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
+  const before = fingers.size > 1 && wide();
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (!before) return move(e.clientX - was[0], e.clientY - was[1]);
+  pinch = (pinch || +f.z.value) * wide() / before; // range は整数に丸めるので、途中の値は別に持つ
+  f.z.value = pinch = Math.min(300, Math.max(100, pinch));
+  look();
+});
+for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) P.addEventListener(k, e => { fingers.delete(e.pointerId); pinch = 0; });
+P.addEventListener('keydown', e => {
+  const d = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key];
+  if (!d || !$('.bg', P)) return;
+  e.preventDefault();
+  move(...d);
 });
 
 $('#nopic').addEventListener('click', () => {
@@ -113,15 +153,15 @@ function send(draft, v) {
     localStorage.setItem('yaritai.color', v.col);
     const id = store.newId();
     draft.wrote = id;
-    return store.saveNew(id, { ...fields, by: state.me, ...(pic && { photoY: v.y, photoK: pic.k }) }, pic?.bytes ?? null);
+    return store.saveNew(id, { ...fields, by: state.me, ...(pic && { photoY: packView(v), photoK: pic.k }) }, pic?.bytes ?? null);
   }
-  const names = { title: 'title', date: 'date', place: 'place', link: 'link', col: 'color', y: 'photoY' };
+  const names = { title: 'title', date: 'date', place: 'place', link: 'link', col: 'color' };
   const patch = {};
-  for (const n of NAMES) if (v[n] !== draft.base[n]) patch[names[n]] = v[n];
+  for (const n in names) if (v[n] !== draft.base[n]) patch[names[n]] = v[n];
   // 写真を外して無くなった時は undefined ではなく null。もともと無ければ何もしない
   const photo = !draft.swapped ? undefined : pic ? pic.bytes : ticket.photoId ? null : undefined;
-  if (!pic) delete patch.photoY;
-  if (photo) Object.assign(patch, { photoY: v.y, photoK: pic.k });
+  if (pic && ['x', 'y', 'z'].some(n => v[n] !== draft.base[n])) patch.photoY = packView(v);
+  if (photo) Object.assign(patch, { photoY: packView(v), photoK: pic.k });
   if (!Object.keys(patch).length && photo === undefined) return null;
   return store.saveEdit(ticket, patch, photo);
 }

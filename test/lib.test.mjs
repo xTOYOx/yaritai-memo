@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pbkdf2Sync } from 'node:crypto';
-import { PAPER, LIMIT, esc, paperStyle, when, dateParts, today, cleanTicket, discordText, sortIds, checkInput, roomId, scrimK } from '../lib.js';
+import { packView, unpackView, seal, PAPER, LIMIT, esc, paperStyle, when, dateParts, today, cleanTicket, discordText, sortIds, checkInput, roomId, scrimK } from '../lib.js';
 
 const ticket = (id, o) => cleanTicket(id, { createdAt: 0, ...o });
 
@@ -99,6 +99,24 @@ test('scrimK: 白は暗く、黒は 0.3', () => {
   assert.ok(white >= 0.6 && white <= 0.8, String(white));
   assert.equal(white, Math.round(white * 50) / 50);
   assert.equal(scrimK(fill(0)), 0.3);
+});
+
+test('packView: 位置と大きさが往復し、photoY の決まり（0〜100）に収まる。前からある値はそのまま', () => {
+  for (const [x, y, z] of [[0, 0, 100], [100, 100, 300], [37.5, 62.1, 180], [50, 50, 100]]) {
+    const v = packView({ x: String(x), y: String(y), z: String(z) }), u = unpackView(v);
+    assert.ok(v >= 0 && v <= 100, String(v));
+    assert.ok(Math.abs(u.photoX - x) < 0.06 && Math.abs(u.photoY - y) < 0.11 && u.photoZ === z, JSON.stringify([x, y, z, u]));
+  }
+  for (const y of [0, 37, 50, 100]) assert.deepEqual(unpackView(y), { photoX: 50, photoY: y, photoZ: 100 });
+});
+
+test('seal: 名前の全部の字が残り、丸に収まる', () => {
+  for (const name of ['ハル', 'とよた', 'たかはし', 'Toyota', 'ABCDEFGHIJKL', 'あいうえおかきくけこさし', '😀', '👨‍👩‍👧と犬']) {
+    const { lines, size } = seal(name), latin = /^[ -~]*$/.test(name);
+    assert.equal(lines.join(''), name);
+    const w = Math.max(...lines.map(l => [...new Intl.Segmenter('ja').segment(l)].length)) * size * (latin ? 0.6 : 1), h = lines.length * size * 1.08;
+    assert.ok(Math.hypot(w, h) < 0.86, `${name} ${Math.hypot(w, h)}`); // 内側の輪の直径
+  }
 });
 
 test('index.html の印が、いまの部品と合っている（合わない時は node tools/stamp.mjs）', async () => {

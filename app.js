@@ -1,7 +1,7 @@
 // 入口・一覧・押した時の振り分け
 import { esc, paperStyle, when, sortIds, roomId } from './lib.js';
 import * as store from './store.js';
-import { $, state, toast, bg, wantBtn, copyBtn, fillPhotos, toggleWant, copyTicket } from './ui.js';
+import { $, state, toast, bg, wantBtn, copyBtn, pon, fillPhotos, toggleWant, copyTicket } from './ui.js';
 import { openBook, refreshBook } from './book.js';
 import { openWrite, openName } from './write.js';
 import './tear.js';
@@ -51,6 +51,7 @@ function paint(el) {
     const had = el.contains(document.activeElement) && ['want', 'copy', 'open'].find(k => k in document.activeElement.dataset);
     const old = $('img[data-photo]', el);
     el.innerHTML = el.html = html;
+    pon(el, t.id);
     const img = $('img[data-photo]', el);
     if (old && img && old.dataset.photo === img.dataset.photo) img.replaceWith(old); // 写真のちらつき防止
     if (had) $(`[data-${had}]`, el)?.focus({ preventScroll: true });

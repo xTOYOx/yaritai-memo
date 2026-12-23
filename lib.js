@@ -37,6 +37,28 @@ const str = v => typeof v === 'string' ? v : '';
 const day = v => typeof v === 'string' && dateParts(v) ? v : '';
 const num = (v, max, def) => Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : def;
 
+// 写真の見せ方：左右 x・上下 y（0〜100）と大きさ z（100〜300）。保存の項目を増やさずに済むよう、photoY の小数に x と z を詰める。
+// 小数の無い物（前からある券）は、左右はまん中・等倍。小数を知らない古い画面でも、上下の位置だけは合う
+export function packView({ x, y, z }) {
+  const n = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v)));
+  const Y = Math.round(n(y, 0, 100) * 9.99);
+  return Math.floor(Y / 10) + ((Y % 10) * 1e7 + Math.round(n(x, 0, 100) * 10) * 1e3 + Math.round(n(z, 100, 300))) / 1e8;
+}
+export function unpackView(v) {
+  const whole = Math.floor(v), n = Math.round((v - whole) * 1e8), z = n % 1e3;
+  if (z < 100 || z > 300) return { photoX: 50, photoY: v, photoZ: 100 };
+  return { photoX: Math.min(100, Math.floor(n % 1e7 / 1e3) / 10), photoY: Math.round((whole * 10 + Math.floor(n / 1e7)) / 0.999) / 10, photoZ: z };
+}
+export const viewStyle = ({ x, y, z }) => `--x:${+x}%;--y:${+y}%;--z:${z / 100}`;
+
+// はんこの名前：丸に収まるように行を分け、文字の大きさ（丸の直径に対する割合）を決める
+export function seal(name) {
+  const c = [...new Intl.Segmenter('ja').segment(name)].map(s => s.segment), latin = /^[\x20-\x7e]*$/.test(name);
+  const rows = latin ? (c.length > 9 ? 2 : 1) : c.length < 4 ? 1 : c.length < 9 ? 2 : 3, per = Math.ceil(c.length / rows);
+  const lines = Array.from({ length: Math.ceil(c.length / per) }, (_, i) => c.slice(i * per, i * per + per).join(''));
+  return { lines, size: Math.min(0.4, 0.84 / Math.hypot(per * (latin ? 0.6 : 1), lines.length * 1.08)) };
+}
+
 export function cleanTicket(id, raw, pending = false) {
   const r = raw ?? {}, at = r.createdAt;
   return {
@@ -48,7 +70,7 @@ export function cleanTicket(id, raw, pending = false) {
       ? r.comments.filter(c => [c?.id, c?.by, c?.text].every(v => typeof v === 'string'))
         .map(c => ({ id: c.id, by: c.by, text: c.text, at: Number.isFinite(c.at) ? c.at : 0 }))
       : [],
-    photoId: str(r.photoId), photoY: num(r.photoY, 100, 50), photoK: num(r.photoK, 0.8, 0.6),
+    photoId: str(r.photoId), ...unpackView(num(r.photoY, 100, 50)), photoK: num(r.photoK, 0.8, 0.6),
     doneOn: day(r.doneOn), doneNote: str(r.doneNote), pending,
   };
 }
