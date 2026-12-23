@@ -768,6 +768,7 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     const list = page => page.$$eval('#crewlist li', e => e.map(x => x.textContent));
     await a.click('#mates');
     await has(a, '#crew[open]');
+    assert.equal(await a.evaluate(() => document.activeElement.id), 'crt', '開いただけで「とじる」が選ばれている');
     assert.deepEqual(await list(a), ['ハルあなた', 'ミナト', 'ユイ', '<b>x</b>']);
     const parts = ['#crew', '#crew .whead', '#crew .foot button'], first = await rects(a, parts);
     // 開いたままでも、入れ替わりが届く
