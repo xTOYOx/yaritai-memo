@@ -1,7 +1,7 @@
 // 入口・一覧・押した時の振り分け
 import { esc, paperStyle, when, sortIds, roomId } from './lib.js';
 import * as store from './store.js';
-import { $, state, toast, bg, wantBtn, copyBtn, pon, fillPhotos, toggleWant, copyTicket } from './ui.js';
+import { $, state, toast, bg, wantBtn, copyBtn, stamp, pon, fillPhotos, toggleWant, copyTicket } from './ui.js';
 import { openBook, refreshBook } from './book.js';
 import { openWrite, openName } from './write.js';
 import './tear.js';
@@ -14,9 +14,9 @@ let order = [], loaded = false, wrote = null, stop = null;
 
 const face = t => `<div class="face ${t.photoId ? 'pic' : ''}">${bg(t)}<h2><button class="open" data-open="${esc(t.id)}">${esc(t.title)}</button></h2><div class="orn"><i></i></div>
 <p class="info"><span class="cal ${t.date ? '' : 'no'}">${when(t.date) || 'いつか'}</span>${t.place ? `<span>${esc(t.place)}</span>` : ''}</p>
-<p class="who2"><span>${t.wants.map(esc).join('、') || 'まだいない'}</span>${t.comments.length ? `<span>ひとこと${t.comments.length}</span>` : ''}</p></div>
+<p class="who2"><span>${t.wants.map(esc).join('、') || 'まだいない'}</span>${t.comments.length ? `<span>ひとこと${t.comments.length}</span>` : ''}</p>${t.doneOn ? '' : stamp(t)}</div>
 <div class="band"><span>${esc(t.by)}からのおさそい</span></div>
-${t.doneOn ? '' : `<div class="tear" title="下まで引いてちぎると「やった！」へ"><div class="cnt">${t.wants.length}<small>人</small></div>${wantBtn(t)}${copyBtn(t)}</div>`}`; // 済んだ券は、半券をちぎった後の姿
+${t.doneOn ? '' : `<div class="tear" title="下まで引いてちぎると「やった！」へ"><div class="cnt">${t.wants.length}<small>人</small></div>${wantBtn(t)}${copyBtn(t)}${stamp(t)}</div>`}`; // はんこは、PC では半券の右上、スマホでは表の右上の方だけを見せる（style.css）。済んだ券は、半券をちぎった後の姿
 
 function card(id) {
   let el = cards.get(id);

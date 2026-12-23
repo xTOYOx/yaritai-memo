@@ -31,16 +31,17 @@ export const bg = t => t.photoId
   ? `<div class="bg" style="${viewOf(t)};--k:${t.photoK}"><img data-photo="${esc(t.photoId)}" alt=""></div>` : '';
 export const wantBtn = t => t.doneOn
   ? `<div class="stampd">済 ${dateParts(t.doneOn).md}</div>`
-  : `<button class="want" data-want="${esc(t.id)}" aria-pressed="${t.wants.includes(state.me)}">やりたい！${t.wants.includes(state.me) ? stamp() : ''}</button>`;
-// 自分が押した券には、自分の名前のはんこ
-function stamp() {
+  : `<button class="want" data-want="${esc(t.id)}" aria-pressed="${t.wants.includes(state.me)}">やりたい！</button>`;
+// 自分が押した券の右上に、自分の名前のはんこ
+export function stamp(t) {
+  if (!t.wants.includes(state.me)) return '';
   const { lines, size } = seal(state.me);
   return `<span class="seal" aria-hidden="true" style="--k:${size.toFixed(3)}"><span>${lines.map(esc).join('<br>')}</span></span>`;
 }
 // 押した直後だけ、ぽんと押す動きを付ける（ほかの人の変更で描き直した時は動かさない）
 let pressed = { id: '', at: 0 };
 export function pon(root, id) {
-  if (id === pressed.id && Date.now() - pressed.at < 1000) $('.seal', root)?.classList.add('pon');
+  if (id === pressed.id && Date.now() - pressed.at < 1000) root.querySelectorAll('.seal').forEach(e => e.classList.add('pon'));
 }
 export const copyBtn = t => `<button class="copy" data-copy="${esc(t.id)}">Discord用にコピー</button>`;
 

@@ -1,7 +1,7 @@
 // パンフレット
 import { esc, paperStyle, dateParts, LIMIT } from './lib.js';
 import * as store from './store.js';
-import { $, state, toast, act, viewOf, wantBtn, copyBtn, pon, fillPhotos } from './ui.js';
+import { $, state, toast, act, viewOf, wantBtn, copyBtn, fillPhotos } from './ui.js';
 import { openWrite } from './write.js';
 
 const D = $('#detail'), bk = $('#bk');
@@ -78,7 +78,6 @@ function paint(t) {
   const tear = $('.tear2', bk), want = wantBtn(t);
   if (tear.html !== want) {
     tear.firstElementChild.outerHTML = tear.html = want;
-    pon(tear, t.id);
   }
 
   if (typing) book.scrollTop += typing.getBoundingClientRect().top - top; // 動くのは小さいスマホだけ

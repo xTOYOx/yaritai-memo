@@ -878,11 +878,15 @@ describe('2 人で使う', { concurrency: 6, timeout: 90000 }, () => {
     assert.deepEqual(await rects(a, parts), before);
     await waitText(b, `${card('x')} .cnt`, '2');
     assert.equal(await b.$(`${card('x')} .seal`), null, '人のはんこは出ない');
-    await openBook(a, 'x');
-    await waitText(a, '#bk .seal', 'ハル');
-    await closeBook(a);
-    // はんこがかぶさっていても、コピーのボタンは端まで押せる
-    assert.ok(await a.$eval(`${card('x')} .copy`, e => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + 3) === e; }));
+    // ボタンは残り、はんこは券の右上（PC は半券、スマホは表）に 1 つだけ見える
+    assert.equal(await text(a, `${card('x')} .want`), 'やりたい！');
+    const corner = () => a.$eval(card('x'), e => { const r = e.getBoundingClientRect(); return [...e.querySelectorAll('.seal')].filter(s => s.offsetWidth).map(s => { const q = s.getBoundingClientRect(); return [q.right <= r.right + 12 && r.right - q.right < 25, q.top >= r.top - 12 && q.top - r.top < 25]; }); });
+    assert.deepEqual(await corner(), [[true, true]]);
+    await a.setViewport(PHONE);
+    assert.deepEqual(await corner(), [[true, true]]);
+    await a.setViewport(PC);
+    // はんこがかぶさっていても、「やりたい！」のボタンは端まで押せる
+    assert.ok(await a.$eval(`${card('x')} .want`, e => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + 3) === e; }));
     await tap(a, `${card('x')} .want`);
     await gone(a, `${card('x')} .seal`);
   });
