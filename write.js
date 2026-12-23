@@ -40,7 +40,7 @@ function show(draft, message = '') {
   for (const n of NAMES) f[n].value = draft.values[n];
   draft.base ??= read(); // 部品が整えた後の値と比べないと、触っていない項目まで「変えた」になる
   $('#wt').textContent = draft.ticket ? '直す' : 'やりたいことを書く';
-  save.textContent = draft.ticket ? '保存する' : 'メモに残す';
+  save.textContent = draft.ticket ? '保存する' : 'チケットをつくる';
   err.textContent = message;
   perr.textContent = '';
   lock();
@@ -200,7 +200,7 @@ form.addEventListener('submit', async e => {
   const here = () => cur === draft && W.open;
   if (first !== false) {
     if (here()) W.close();
-    toast(first === 'wait' ? 'つながったら自動で送ります' : draft.ticket ? '直しました' : 'メモに残しました');
+    toast(first === 'wait' ? 'つながったら自動で送ります' : draft.ticket ? '直しました' : 'チケットをつくりました');
   }
   if (await result) { // 4 秒で閉じた後は、ここで本当の返事を待つ
     draft.saving = false;
