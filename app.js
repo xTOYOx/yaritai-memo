@@ -14,7 +14,7 @@ let order = [], loaded = false, wrote = null, stop = null;
 
 const face = t => `<div class="face ${t.photoId ? 'pic' : ''}">${bg(t)}<h2><button class="open" data-open="${esc(t.id)}">${esc(t.title)}</button></h2><div class="orn"><i></i></div>
 <p class="info"><span class="cal ${t.date ? '' : 'no'}">${when(t.date) || 'いつか'}</span>${t.place ? `<span>${esc(t.place)}</span>` : ''}</p>
-<p class="who2"><span>${t.wants.map(esc).join('、') || 'まだいない'}</span>${t.comments.length ? `<span>ひとこと${t.comments.length}</span>` : ''}</p>${t.doneOn ? '' : stamp(t)}</div>
+<p class="who2"><span>${t.wants.map(esc).join('、') || 'まだいない'}</span></p>${t.doneOn ? '' : stamp(t)}</div>
 <div class="band"><span>${esc(t.by)}からのおさそい</span></div>
 ${t.doneOn ? '' : `<div class="tear" title="下まで引いてちぎると「やった！」へ"><div class="cnt">${t.wants.length}<small>人</small></div>${wantBtn(t)}${copyBtn(t)}${stamp(t)}</div>`}`; // はんこは、PC では半券の右上、スマホでは表の右上の方だけを見せる（style.css）。済んだ券は、半券をちぎった後の姿
 
